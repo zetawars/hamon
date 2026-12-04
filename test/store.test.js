@@ -1,0 +1,87 @@
+// Unit tests for src/store.js, the file format. Runs in a throwaway folder: node --test test/store.test.js
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const store = require("../src/store.js");
+
+const base = path.join(__dirname, "..", ".smoke", "store-test");
+let n = 0;
+// A fresh, empty project for each test so they don't see each other's files.
+function freshProject() {
+  const dir = path.join(base, `p${++n}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  const p = store.openProject(dir);
+  p.init({ name: "Store Test" });
+  return p;
+}
+const ticketFiles = (p) => fs.readdirSync(path.join(p.dir, "tickets")).sort();
+
+test.before(() => fs.rmSync(base, { recursive: true, force: true }));
+
+test("a Content ticket survives serialize then parse", () => {
+  const body = { key: "UNI-1", title: "Archer", type: "Content", props: { category: "Unit", status: "To do" },
+    notes: "Shoots arrows.\n\nSecond line.", created: Date.parse("2026-01-02T03:04:05.000Z") };
+  const r = store.parseTicket(store.serializeTicket("tickets", body));
+  assert.deepStrictEqual(r, { kind: "tickets", id: "UNI-1", body });
+});
+
+test("a Link survives serialize then parse", () => {
+  const body = { key: "LNK-3", title: "Archer x Sound", a: "UNI-1", b: "SND-1", strength: 6,
+    comment: "Needs a bow twang.", props: { status: "In progress" }, created: Date.parse("2026-01-02T00:00:00.000Z") };
+  const text = store.serializeTicket("links", body);
+  assert.match(text, /between: \[ UNI-1, SND-1 \]/);
+  assert.match(text, /type: Link/);
+  assert.deepStrictEqual(store.parseTicket(text), { kind: "links", id: "LNK-3", body });
+});
+
+test("put renames the file when the title changes", () => {
+  const p = freshProject();
+  p.put("tickets", "UNI-1", { title: "Archer", type: "Content", props: {}, notes: "" });
+  assert.deepStrictEqual(ticketFiles(p), ["UNI-1-archer.md"]);
+  p.put("tickets", "UNI-1", { title: "Long Bowman", type: "Content", props: {}, notes: "kept" });
+  assert.deepStrictEqual(ticketFiles(p), ["UNI-1-long-bowman.md"]);
+  const t = p.load().tickets;
+  assert.strictEqual(t.length, 1);
+  assert.strictEqual(t[0][1].title, "Long Bowman");
+  assert.strictEqual(t[0][1].notes, "kept");
+});
+
+test("del removes a link and its passes", () => {
+  const p = freshProject();
+  p.put("tickets", "UNI-1", { title: "Archer", type: "Content", props: {}, notes: "" });
+  p.put("tickets", "SND-1", { title: "Sound", type: "Discipline", props: {}, notes: "" });
+  p.put("links", "LNK-1", { title: "Archer x Sound", a: "UNI-1", b: "SND-1", strength: 2, props: {}, comment: "" });
+  p.addPass("LNK-1", { strength: 4 });
+  assert.ok(fs.existsSync(path.join(p.dir, "passes", "LNK-1", "001.md")));
+  p.del("links", "LNK-1");
+  assert.ok(!fs.existsSync(path.join(p.dir, "passes", "LNK-1")));
+  assert.deepStrictEqual(ticketFiles(p), ["SND-1-sound.md", "UNI-1-archer.md"]);
+});
+
+test("addPass numbers passes and sets the link's strength", () => {
+  const p = freshProject();
+  p.put("tickets", "UNI-1", { title: "Archer", type: "Content", props: {}, notes: "" });
+  p.put("tickets", "SND-1", { title: "Sound", type: "Discipline", props: {}, notes: "" });
+  p.put("links", "LNK-1", { title: "Archer x Sound", a: "UNI-1", b: "SND-1", strength: 2, props: {}, comment: "" });
+
+  const first = p.addPass("LNK-1", { strength: 5, tool: "Suno", by: "me", assets: ["a.wav", " "], notes: "first try" });
+  assert.strictEqual(first.pass, 1);
+  assert.strictEqual(first.from, 2);
+  assert.strictEqual(first.strength, 5);
+  assert.deepStrictEqual(first.assets, ["a.wav"]);
+  const second = p.addPass("LNK-1", { strength: 12 });   // clamped to 10
+  assert.strictEqual(second.pass, 2);
+  assert.strictEqual(second.from, 5);
+  assert.strictEqual(second.strength, 10);
+
+  assert.deepStrictEqual(fs.readdirSync(path.join(p.dir, "passes", "LNK-1")).sort(), ["001.md", "002.md"]);
+  const list = p.passes("LNK-1");
+  assert.deepStrictEqual(list.map(x => x.pass), [1, 2]);
+  assert.strictEqual(list[0].tool, "Suno");
+  assert.strictEqual(list[0].notes, "first try");
+  const link = p.load().links.find(([id]) => id === "LNK-1")[1];
+  assert.strictEqual(link.strength, 10);
+  assert.throws(() => p.addPass("UNI-1", { strength: 3 }), /isn't a Link/);
+  assert.throws(() => p.addPass("LNK-9", { strength: 3 }), /No link/);
+});

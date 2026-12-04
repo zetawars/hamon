@@ -9,7 +9,7 @@
     "web": "node src/server.js",
     "start": "electron .",
     "mcp": "node mcp/server.mjs",
-    "test": "node test/mcp-test.mjs",
+    "test": "node --test \"test/**/*.test.js\" && node test/mcp-test.mjs",
     "dist": "electron-builder --win nsis",
     "postinstall": "electron-builder install-app-deps || node -e \"\"",
     "docs:example": "node scripts/example-project.js",
