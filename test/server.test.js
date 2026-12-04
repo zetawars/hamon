@@ -87,3 +87,15 @@ test("the page can load the shared rules as a plain script", async () => {
   const html = await fetch(`http://127.0.0.1:${server.port}/`).then(r => r.text());
   assert.ok(html.indexOf('src="shared/rules.js"') < html.indexOf('src="app.js"'));
 });
+
+// The page is plain scripts sharing globals: each file may only use, at load time, what earlier files defined.
+test("the page loads its scripts in dependency order", async () => {
+  const html = await fetch(`http://127.0.0.1:${server.port}/`).then(r => r.text());
+  const order = ["vendor/d3/d3.min.js", "shared/rules.js", "api.js", "state.js", "graph.js", "board.js", "link.js", "inspector.js", "picker.js", "app.js"];
+  const found = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(found, order);
+  for (const src of order) {
+    const r = await fetch(`http://127.0.0.1:${server.port}/${src}`);
+    assert.strictEqual(r.status, 200, src);
+  }
+});
