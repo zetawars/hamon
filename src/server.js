@@ -18,6 +18,7 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; cha
 const STATIC = [
   ["/vendor/d3/", path.join(ROOT, "node_modules", "d3", "dist")],
   ["/vendor/fonts/", path.join(ROOT, "node_modules", "@fontsource")],
+  ["/shared/", path.join(__dirname, "shared")],   // browser-safe rules shared with store.js (src/shared/rules.js)
   ["/", path.join(__dirname, "renderer")],
 ];
 

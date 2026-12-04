@@ -76,3 +76,14 @@ test("POST /api/put writes only the changes, and answers 409 with the current ti
   assert.strictEqual(body.current.body.title, "Longbow Archer");
   assert.ok(ticketFiles().includes("UNI-1-longbow-archer.md"));
 });
+
+test("the page can load the shared rules as a plain script", async () => {
+  const r = await fetch(`http://127.0.0.1:${server.port}/shared/rules.js`);
+  assert.strictEqual(r.status, 200);
+  assert.match(r.headers.get("content-type"), /javascript/);
+  const self = {};
+  new Function("self", "module", await r.text())(self, undefined);
+  assert.strictEqual(typeof self.hamonRules.trend, "function");
+  const html = await fetch(`http://127.0.0.1:${server.port}/`).then(r => r.text());
+  assert.ok(html.indexOf('src="shared/rules.js"') < html.indexOf('src="app.js"'));
+});

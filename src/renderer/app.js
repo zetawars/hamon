@@ -613,14 +613,8 @@ const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i;
 const isImage = (ref) => IMAGE_RE.test(String(ref).split(/[?#]/)[0]);
 const isUrlRef = (ref) => /^https?:\/\//i.test(ref);
 const isCommitRef = (ref) => /^[0-9a-f]{7,40}$/i.test(ref);
-function trendOf(lid) {
-  const ps = passSummary[lid] || [], last = ps.at(-1);
-  if (!last) return { count: 0, delta: null, stuck: false };
-  // Stuck: three passes in a row that didn't make it any stronger.
-  const third = ps.at(-3);
-  const stuck = ps.length >= 3 && last.strength < 10 && third.from !== null && last.strength <= third.from;
-  return { count: ps.length, delta: last.from === null ? null : last.strength - last.from, stuck };
-}
+// Count, last change and "stuck" come from the shared rules (src/shared/rules.js), the same code the MCP server uses.
+const trendOf = (lid) => window.hamonRules.trend(passSummary[lid]);
 const trendGlyph = (lid) => { const t = trendOf(lid); return t.stuck ? " ⚠" : t.delta > 0 ? " ▲" : t.delta < 0 ? " ▼" : ""; };
 const fmtDay = (d) => d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
 

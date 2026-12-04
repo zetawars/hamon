@@ -151,3 +151,15 @@ test("patch applies only the changes and refuses a stale base", async () => {
   p.del("tickets", key);
   assert.throws(() => p.patch("tickets", key, { notes: "x" }, s2), (e) => e.code === "Conflict" && e.current === null);
 });
+
+test("trend: count, last change and stuck, shared by the page and MCP", () => {
+  const { trend } = store;
+  assert.strictEqual(trend, require("../src/shared/rules.js").trend);
+  assert.deepStrictEqual(trend([]), { count: 0, delta: null, stuck: false });
+  assert.deepStrictEqual(trend([{ from: null, strength: 3 }]), { count: 1, delta: null, stuck: false });
+  const flat = [{ from: 4, strength: 5 }, { from: 5, strength: 3 }, { from: 3, strength: 4 }];
+  assert.deepStrictEqual(trend(flat), { count: 3, delta: 1, stuck: true });   // three passes, no stronger than before them
+  assert.strictEqual(trend([...flat.slice(0, 2), { from: 3, strength: 5 }]).stuck, false);
+  assert.strictEqual(trend([...flat.slice(0, 2), { from: 3, strength: 10 }]).stuck, false);   // done is never stuck
+  assert.strictEqual(trend([{ from: null, strength: 4 }, ...flat.slice(1)]).stuck, false);   // no starting point yet
+});

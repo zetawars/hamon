@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const YAML = require("yaml");
+const { trend } = require("./shared/rules.js");
 
 const TICKETS_DIR = "tickets";
 const PASSES_DIR = "passes";   // passes/<LINK-KEY>/<NNN>.md: one file per iteration on a link
@@ -344,4 +345,4 @@ function summarize(dir) {
 
 const projectFolderName = (name) => name.replace(/[\\/:*?"<>|]/g, "_").trim() || "Untitled project";
 
-module.exports = { actorOf, prefixFor, appHome, openProject, registry, summarize, parsePass, isImageRef, isUrl, isCommit, discover, knownProjects, REPO_PROJECTS, parseTicket, serializeTicket, fileNameFor, projectFolderName };
+module.exports = { trend, actorOf, prefixFor, appHome, openProject, registry, summarize, parsePass, isImageRef, isUrl, isCommit, discover, knownProjects, REPO_PROJECTS, parseTicket, serializeTicket, fileNameFor, projectFolderName };

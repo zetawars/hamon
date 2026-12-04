@@ -10,7 +10,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 const require = createRequire(import.meta.url);
-const { appHome, openProject, registry, summarize, knownProjects, REPO_PROJECTS, isImageRef, isUrl } = require("../src/store.js");
+const { appHome, openProject, registry, summarize, knownProjects, REPO_PROJECTS, isImageRef, isUrl, trend } = require("../src/store.js");
 const { uniqueDir } = require("../src/migrate.js");
 
 const HOME = appHome();
@@ -326,7 +326,7 @@ function linkKeyFor(P, link, other) {
   if (!P.links.has(id)) throw new UserError(`${id} isn't a Link. Pass a link key (LNK-n), or two ticket keys as link and other.`);
   return id;
 }
-const stuckOf = (ps) => { const last = ps.at(-1), third = ps.at(-3); return ps.length >= 3 && last.strength < 10 && third.from !== null && last.strength <= third.from; };
+const stuckOf = (ps) => trend(ps).stuck;   // shared with the page: src/shared/rules.js
 
 server.registerTool("record_pass", {
   title: "Record a pass", description: "Record one iteration on a link: the strength it reached, the tool, references to what it produced, and what changed. Sets the link's strength. Assets and code are references only (paths, URLs, commit hashes); files are not copied.",
