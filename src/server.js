@@ -90,12 +90,19 @@ function startServer({ home = appHome(), projectsRoot, port = Number(process.env
       watch(p.dir);
       return p.load();
     },
-    "POST /api/put": ({ kind, path: dir, id, body }, by) => { openProject(dir).put(kind, id, body, HUMAN); afterWrite(dir, by); },
+    // Partial write: only the changed fields, plus `base` (the ticket's signature from load). If the file changed
+    // since, store.patch throws Conflict and this answers 409 with the current ticket. Answers the new signature.
+    "POST /api/put": ({ kind, path: dir, id, changes, base }, by) => {
+      if (!changes || typeof changes !== "object") throw Object.assign(new Error("put needs changes."), { status: 400 });
+      const signature = openProject(dir).patch(kind, id, changes, base, HUMAN); afterWrite(dir, by); return { signature };
+    },
     // New tickets and links get their key from store.create, so two writers can't pick the same one.
     "POST /api/create": ({ kind, path: dir, body }, by) => { const key = openProject(dir).create(kind, body, HUMAN); afterWrite(dir, by); return key; },
     "POST /api/del": ({ kind, path: dir, id }, by) => { openProject(dir).del(kind, id, HUMAN); afterWrite(dir, by); },
     "POST /api/passes": ({ path: dir, link }) => openProject(dir).passes(link),
-    "POST /api/pass": ({ path: dir, link, pass }, by) => { const r = openProject(dir).addPass(link, pass, HUMAN); afterWrite(dir, by); return r; },
+    "POST /api/pass": ({ path: dir, link, pass }, by) => {
+      const p = openProject(dir), r = p.addPass(link, pass, HUMAN); afterWrite(dir, by); return { ...r, signature: p.signatureOf(link) };
+    },
     "POST /api/setting": ({ path: dir, key, value }, by) => { openProject(dir).setSetting(key, value, HUMAN); afterWrite(dir, by); },
   };
 
@@ -156,7 +163,7 @@ function startServer({ home = appHome(), projectsRoot, port = Number(process.env
     const handler = api[`${req.method} ${pathname}`];
     if (handler) {
       try { json(res, 200, await handler(req.method === "POST" ? await readBody(req) : {}, String(req.headers["x-tg-client"] || ""))); }
-      catch (e) { json(res, e.status || 500, { error: e.message }); }
+      catch (e) { json(res, e.status || 500, { error: e.message, ...(e.code === "Conflict" ? { conflict: true, current: e.current } : {}) }); }
       return;
     }
     if (pathname === "/api/asset" && req.method === "GET") return serveAsset(res, new URL(req.url, "http://localhost").searchParams);

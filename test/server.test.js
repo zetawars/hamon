@@ -17,15 +17,16 @@ test.before(async () => {
 });
 test.after(() => server?.close());
 
-const put = (headers) => fetch(`http://127.0.0.1:${server.port}/api/put`, {
-  method: "POST", headers,
-  body: JSON.stringify({ kind: "tickets", path: dir, id: "UNI-1", body: { title: "Archer", type: "Content", props: {}, notes: "" } }),
-});
+const post = (route, body, headers = { "content-type": "application/json", "x-tg-client": "test" }) =>
+  fetch(`http://127.0.0.1:${server.port}${route}`, { method: "POST", headers, body: JSON.stringify(body) });
+const put = (headers) => post("/api/create", { kind: "tickets", path: dir, body: { title: "Archer", type: "Content", props: { category: "Unit" }, notes: "" } }, headers);
 const ticketFiles = () => fs.readdirSync(path.join(dir, "tickets"));
 
 test("a cross-site style POST without x-tg-client is refused and writes nothing", async () => {
   const r = await put({ "content-type": "text/plain" });
   assert.strictEqual(r.status, 403);
+  const r2 = await post("/api/put", { kind: "tickets", path: dir, id: "UNI-1", changes: { title: "Archer" } }, { "content-type": "text/plain" });
+  assert.strictEqual(r2.status, 403);
   assert.deepStrictEqual(ticketFiles(), []);
 });
 
@@ -42,4 +43,26 @@ test("POST /api/create allocates keys on the server", async () => {
   }).then(r => r.json());
   assert.strictEqual(await create(), "UNI-2");   // UNI-1 exists from the test above
   assert.strictEqual(await create(), "UNI-3");
+});
+
+test("POST /api/put writes only the changes, and answers 409 with the current ticket when the file moved on", async () => {
+  const { signatures } = await post("/api/load", { path: dir }).then(r => r.json());
+  const base = signatures["UNI-1"];
+  assert.ok(base);
+  const r = await post("/api/put", { kind: "tickets", path: dir, id: "UNI-1", changes: { notes: "Shoots arrows." }, base });
+  assert.strictEqual(r.status, 200);
+  const { signature } = await r.json();
+  const t = store.openProject(dir).load().tickets.find(([id]) => id === "UNI-1")[1];
+  assert.strictEqual(t.notes, "Shoots arrows.");
+  assert.strictEqual(t.props.category, "Unit");   // untouched fields stay
+
+  // Someone else (the AI) edits the file; a write with the old base is refused and nothing is overwritten.
+  await new Promise(res => setTimeout(res, 20));
+  store.openProject(dir).patch("tickets", "UNI-1", { title: "Longbow Archer" }, undefined, { by: "ai" });
+  const stale = await post("/api/put", { kind: "tickets", path: dir, id: "UNI-1", changes: { title: "Crossbow" }, base: signature });
+  assert.strictEqual(stale.status, 409);
+  const body = await stale.json();
+  assert.strictEqual(body.conflict, true);
+  assert.strictEqual(body.current.body.title, "Longbow Archer");
+  assert.ok(ticketFiles().includes("UNI-1-longbow-archer.md"));
 });

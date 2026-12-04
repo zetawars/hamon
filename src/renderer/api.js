@@ -8,7 +8,8 @@
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await r.json().catch(() => null);
-    if (!r.ok) throw new Error(data?.error || `Request failed (${r.status})`);
+    // A 409 from /api/put carries the current ticket (err.conflict, err.current), so the page can show it.
+    if (!r.ok) throw Object.assign(new Error(data?.error || `Request failed (${r.status})`), { status: r.status, conflict: !!data?.conflict, current: data?.current });
     return data;
   }
   const post = (url, body) => call("POST", url, body);
@@ -38,7 +39,8 @@
     load: (dir) => post("/api/load", { path: dir }),
     close: async () => {},
     create: (kind, dir, body) => post("/api/create", { kind, path: dir, body }),
-    put: (kind, dir, id, body) => post("/api/put", { kind, path: dir, id, body }),
+    // Partial write: `changes` holds only the changed fields; `base` is the ticket's signature from load(). Returns { signature }.
+    put: (kind, dir, id, changes, base) => post("/api/put", { kind, path: dir, id, changes, base }),
     del: (kind, dir, id) => post("/api/del", { kind, path: dir, id }),
     setSetting: (dir, key, value) => post("/api/setting", { path: dir, key, value }),
     passes: (dir, link) => post("/api/passes", { path: dir, link }),

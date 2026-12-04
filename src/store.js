@@ -122,6 +122,8 @@ function openProject(dir) {
   // Relative asset paths resolve against project.yaml's asset_root (e.g. your game repo), else the project folder.
   function assetBase() { const r = readMeta().asset_root; return r ? path.resolve(dir, String(r)) : dir; }
 
+  const fileSig = (f) => { const st = fs.statSync(path.join(tdir, f)); return `${st.mtimeMs}:${st.size}`; };
+
   // The file holding a key: usually "<KEY>-…md"; falls back to reading every file (hand-renamed files).
   function findFile(key) {
     const files = mdFiles();
@@ -143,12 +145,13 @@ function openProject(dir) {
     },
     load() {
       const meta = readMeta();
-      const tickets = [], links = [], problems = [], seen = new Map();
+      const tickets = [], links = [], problems = [], seen = new Map(), signatures = {};
       for (const f of mdFiles()) {
         try {
           const r = parseTicket(fs.readFileSync(path.join(tdir, f), "utf8"));
           if (seen.has(r.id)) { problems.push({ file: f, error: `key ${r.id} is also used by ${seen.get(r.id)}` }); continue; }
           seen.set(r.id, f);
+          signatures[r.id] = fileSig(f);
           (r.kind === "links" ? links : tickets).push([r.id, r.body]);
         } catch (e) { problems.push({ file: f, error: e.message }); }
       }
@@ -164,8 +167,37 @@ function openProject(dir) {
       }
       return {
         project: { id: dir, path: dir, name: meta.name || path.basename(dir), description: meta.description || "", asset_root: meta.asset_root || "" },
-        tickets, links, problems, passes: passSummary, settings: { board: meta.board || { columns: {} } },
+        tickets, links, problems, passes: passSummary, settings: { board: meta.board || { columns: {} } }, signatures,
       };
+    },
+    // One ticket's signature (file mtime and size), or null when it has no file. The UI sends it back as `base`.
+    signatureOf(id) { const f = findFile(id); return f ? fileSig(f) : null; },
+    // Partial write: applies only `changes` (top-level fields; `props` merges per key, null removes one). When `base`
+    // is given and the file has changed since (another writer, e.g. the AI), throws Conflict with the current ticket
+    // instead of overwriting. Returns the ticket's new signature.
+    patch(kind, id, changes, base, actor) {
+      actor = actorOf(actor);
+      const f = findFile(id);
+      const current = () => {
+        if (!f) return null;
+        const r = parseTicket(fs.readFileSync(path.join(tdir, f), "utf8"));
+        return { kind: r.kind, id, body: r.body, signature: fileSig(f) };
+      };
+      if (base !== undefined && base !== null && (!f || fileSig(f) !== base)) {
+        throw Object.assign(new Error(`${id} changed since you loaded it.`), { name: "Conflict", code: "Conflict", status: 409, current: current() });
+      }
+      if (!f) throw Object.assign(new Error(`No ticket ${id}.`), { status: 404 });
+      const rec = parseTicket(fs.readFileSync(path.join(tdir, f), "utf8"));
+      if (rec.kind !== kind) throw Object.assign(new Error(`${id} isn't a ${kind === "links" ? "Link" : "ticket"}.`), { status: 400 });
+      const next = { ...rec.body, props: { ...rec.body.props } };
+      for (const [k, v] of Object.entries(changes || {})) {
+        if (k === "key") continue;   // keys never change
+        if (k === "props") {
+          for (const [pk, pv] of Object.entries(v || {})) { if (pv === null || pv === undefined) delete next.props[pk]; else next.props[pk] = pv; }
+        } else next[k] = v;
+      }
+      this.put(kind, id, next, actor);
+      return this.signatureOf(id);
     },
     put(kind, id, body, actor) {
       actorOf(actor);

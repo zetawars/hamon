@@ -2,6 +2,7 @@
 const tickets = new Map();   // key -> {key, title, type: Content|Discipline, props, notes, created}
 const links = new Map();     // key -> Link ticket {key, title, a, b, strength, comment (its notes), props, created}
 let projectId = null;   // the open project's folder; all reads and writes go through window.tg
+let signatures = {};   // ticket key -> file signature from load(); sent back as `base` so outside edits aren't overwritten
 let selected = null, selectedLink = null, armedDelete = false;
 let view = "graph", groupBy = "status";
 try { view = localStorage.getItem("view") === "board" ? "board" : "graph"; groupBy = localStorage.getItem("groupBy") || "status"; } catch {}
@@ -47,9 +48,30 @@ function progressBar(p) {
 }
 
 /* ---------- storage ---------- */
-async function put(map, kind, id, body) {
+// Sends only the fields that differ from what the page had (props per key, null = removed), with the ticket's
+// signature from load as `base`, so the server refuses to overwrite a file someone else changed.
+function changesOf(before = {}, after) {
+  const out = {}, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  for (const k of Object.keys(after)) if (k !== "props" && !same(before[k], after[k])) out[k] = after[k];
+  const bp = before.props || {}, ap = after.props || {}, props = {};
+  for (const k of Object.keys(ap)) if (!same(bp[k], ap[k])) props[k] = ap[k];
+  for (const k of Object.keys(bp)) if (!(k in ap)) props[k] = null;
+  if (Object.keys(props).length) out.props = props;
+  return out;
+}
+// Writes to one ticket go out one at a time, so each sends the signature the previous write left behind.
+const writing = new Map();   // key -> promise of the last write
+function put(map, kind, id, body) {
+  const changes = changesOf(map.get(id), body);
   map.set(id, body); render();
-  if (projectId) { try { await window.tg.put(kind, projectId, id, body); } catch (e) { showError(e); } }
+  if (!projectId || !Object.keys(changes).length) return Promise.resolve();
+  const dir = projectId;
+  const job = (writing.get(id) || Promise.resolve()).then(async () => {
+    try { const r = await window.tg.put(kind, dir, id, changes, signatures[id]); if (dir === projectId) signatures[id] = r.signature; }
+    catch (e) { showError(e); }
+  });
+  writing.set(id, job);
+  return job;
 }
 async function drop(map, kind, id) {
   map.delete(id); render();
@@ -663,6 +685,7 @@ async function savePass() {
   try {
     const saved = await window.tg.addPass(projectId, lid, pass);
     links.set(lid, { ...links.get(lid), strength: saved.strength });
+    signatures[lid] = saved.signature;
     passSummary[lid] = [...(passSummary[lid] || []), { pass: saved.pass, date: saved.date, from: saved.from, strength: saved.strength }];
     rel.formOpen = false;
     rel.passes = [...(rel.passes || []), saved];
@@ -921,6 +944,7 @@ function applyData(data) {
   for (const [id, body] of data.links) links.set(id, body);
   boardCfg = { columns: {}, ...(data.settings.board || {}) };
   passSummary = data.passes || {};
+  signatures = data.signatures || {};
   const b = $("banner");
   b.hidden = !data.problems.length;
   b.textContent = data.problems.length

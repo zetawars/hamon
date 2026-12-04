@@ -125,3 +125,29 @@ test("create picks the key from the files on disk, so stale callers never share 
   assert.strictEqual(store.prefixFor("Building"), "BUI");
   assert.strictEqual(store.prefixFor("ab"), "ABX");
 });
+
+test("patch applies only the changes and refuses a stale base", async () => {
+  const p = freshProject();
+  const key = p.create("tickets", { title: "Archer", type: "Content", props: { category: "Unit", status: "To do", tier: "1" }, notes: "Old." });
+  const base = p.load().signatures[key];
+  assert.strictEqual(base, p.signatureOf(key));
+  const sig = p.patch("tickets", key, { title: "Longbow", props: { status: "Done", tier: null } }, base);
+  const t = p.load().tickets.find(([id]) => id === key)[1];
+  assert.strictEqual(t.title, "Longbow");
+  assert.strictEqual(t.notes, "Old.");
+  assert.deepStrictEqual(t.props, { category: "Unit", status: "Done" });
+  assert.deepStrictEqual(ticketFiles(p), [`${key}-longbow.md`]);
+  assert.strictEqual(sig, p.signatureOf(key));
+
+  // The file changes behind the caller's back: the old base is refused, the file is left as it is.
+  await new Promise(res => setTimeout(res, 20));
+  p.patch("tickets", key, { notes: "Changed by the AI." }, undefined, { by: "ai" });
+  assert.throws(() => p.patch("tickets", key, { notes: "Mine." }, sig), (e) =>
+    e.code === "Conflict" && e.status === 409 && e.current.body.notes === "Changed by the AI." && e.current.signature === p.signatureOf(key));
+  assert.strictEqual(p.load().tickets[0][1].notes, "Changed by the AI.");
+
+  // A ticket deleted since load is a conflict too.
+  const s2 = p.signatureOf(key);
+  p.del("tickets", key);
+  assert.throws(() => p.patch("tickets", key, { notes: "x" }, s2), (e) => e.code === "Conflict" && e.current === null);
+});
