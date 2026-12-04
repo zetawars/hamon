@@ -19,6 +19,8 @@ function slug(s) {
     .replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 48).replace(/-$/, "") || "ticket";
 }
 const fileNameFor = (key, title) => `${key}-${slug(title)}.md`;
+// Key prefix: the first three letters of the category (or type), e.g. Unit -> UNI; links use LNK.
+const prefixFor = (s) => (s || "TKT").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase().padEnd(3, "X");
 
 // Who made a change (ralph/CONTRACTS.md section 1): { by: "human" } from the web UI, { by: "ai", agent? } from MCP.
 // Every write takes one so history (W1) can record it. Scripts outside the server and MCP may leave it out: human.
@@ -173,6 +175,21 @@ function openProject(dir) {
       writeAtomic(path.join(tdir, name), serializeTicket(kind, { ...body, key: body.key || id }));
       if (old && old !== name) fs.rmSync(path.join(tdir, old), { force: true });
     },
+    // New ticket or link: picks the next free key for its prefix from the files on disk (never from a caller's
+    // in-memory list, which may be stale), writes it and returns the key. body has no key.
+    create(kind, body, actor) {
+      actor = actorOf(actor);
+      const p = prefixFor(kind === "links" ? "LNK" : body.props?.category || body.type);
+      let max = 0;
+      for (const f of mdFiles()) {
+        let key = f.match(/^([A-Z0-9]+-\d+)(?:-|\.md$)/i)?.[1];
+        try { key = parseTicket(fs.readFileSync(path.join(tdir, f), "utf8")).id; } catch {}
+        if (key?.startsWith(p + "-")) max = Math.max(max, +key.slice(p.length + 1) || 0);
+      }
+      const key = `${p}-${max + 1}`;
+      this.put(kind, key, { ...body, key, created: body.created || Date.now() }, actor);
+      return key;
+    },
     del(kind, id, actor) {
       actorOf(actor);
       const f = findFile(id);
@@ -295,4 +312,4 @@ function summarize(dir) {
 
 const projectFolderName = (name) => name.replace(/[\\/:*?"<>|]/g, "_").trim() || "Untitled project";
 
-module.exports = { actorOf, appHome, openProject, registry, summarize, parsePass, isImageRef, isUrl, isCommit, discover, knownProjects, REPO_PROJECTS, parseTicket, serializeTicket, fileNameFor, projectFolderName };
+module.exports = { actorOf, prefixFor, appHome, openProject, registry, summarize, parsePass, isImageRef, isUrl, isCommit, discover, knownProjects, REPO_PROJECTS, parseTicket, serializeTicket, fileNameFor, projectFolderName };

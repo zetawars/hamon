@@ -105,3 +105,23 @@ test("writes take an actor: human or ai, nothing else", () => {
   assert.throws(() => p.put("tickets", "UNI-2", { title: "X", type: "Content", props: {}, notes: "" }, { by: "nobody" }), /actor must be/);
   assert.ok(!ticketFiles(p).some(f => f.startsWith("UNI-2")), "a bad actor writes nothing");
 });
+
+test("create picks the key from the files on disk, so stale callers never share one", () => {
+  const p = freshProject();
+  const unit = (title) => ({ title, type: "Content", props: { category: "Unit" }, notes: "" });
+  const a = p.create("tickets", unit("Archer"));
+  const b = p.create("tickets", unit("Knight"));   // same prefix, no reload in between
+  assert.strictEqual(a, "UNI-1");
+  assert.strictEqual(b, "UNI-2");
+  // A file written by someone else (e.g. the AI) after the caller loaded still counts.
+  p.put("tickets", "UNI-7", unit("Mage"));
+  assert.strictEqual(p.create("tickets", unit("Rogue")), "UNI-8");
+  assert.strictEqual(p.create("tickets", { title: "Sound", type: "Discipline", props: {}, notes: "" }), "DIS-1");
+  const l = p.create("links", { title: "Archer · Sound", a: "UNI-1", b: "DIS-1", strength: 0, props: {}, comment: "" }, { by: "ai" });
+  assert.strictEqual(l, "LNK-1");
+  const loaded = new Map(p.load().tickets);
+  assert.strictEqual(loaded.get("UNI-2").title, "Knight");
+  assert.ok(loaded.get("UNI-2").created, "create stamps created");
+  assert.strictEqual(store.prefixFor("Building"), "BUI");
+  assert.strictEqual(store.prefixFor("ab"), "ABX");
+});

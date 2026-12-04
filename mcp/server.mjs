@@ -22,7 +22,6 @@ const DEFAULT_COLS = { status: ["To do", "In progress", "Done"] };
 
 /* ---------- helpers (same rules as the app) ---------- */
 const band = (s) => s >= 10 ? "blue (done)" : s >= 8 ? "green" : s >= 4 ? "yellow" : "red";
-const prefixFor = (s) => (s || "TKT").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase().padEnd(3, "X");
 class UserError extends Error {}
 // Every write from MCP is the AI's (ralph/CONTRACTS.md section 1); `agent` names which one, when the tool was told.
 const ai = (agent) => ({ by: "ai", ...(agent?.trim() ? { agent: agent.trim() } : {}) });
@@ -55,11 +54,6 @@ function findTicket(P, ref, { allowLinks = false } = {}) {
   if (exact.length || partial.length)
     throw new UserError(`"${ref}" matches several tickets: ${(exact.length ? exact : partial).slice(0, 8).map(([k, t]) => `${k} ${t.title}`).join(", ")}. Use the key.`);
   throw new UserError(`No ticket matches "${ref}" in ${P.project.name}.`);
-}
-function nextKey(P, basis) {
-  const p = prefixFor(basis); let max = 0;
-  for (const t of [...P.tickets.values(), ...P.links.values()]) if (t.key?.startsWith(p + "-")) max = Math.max(max, +t.key.split("-")[1] || 0);
-  return `${p}-${max + 1}`;
 }
 const otherEnd = (l, id) => (l.a === id ? l.b : l.a);
 const linksOf = (P, id) => [...P.links].filter(([, l]) => (l.a === id || l.b === id) && P.tickets.has(otherEnd(l, id)));
@@ -232,9 +226,8 @@ server.registerTool("create_ticket", {
   if (status) allProps.status = status; else if (firstStatus && !allProps.status) allProps.status = firstStatus;
   checkColumns(P, allProps);
   const targets = link_to.map(l => ({ ...l, id: findTicket(P, l.ticket) }));
-  const key = nextKey(P, category || type), now = Date.now();
-  const body = { key, title: title.trim(), type, props: allProps, notes: notes.trim(), created: now };
-  P.store.put("tickets", key, body, ai(agent)); P.tickets.set(key, body);
+  const body = { title: title.trim(), type, props: allProps, notes: notes.trim(), created: Date.now() };
+  const key = P.store.create("tickets", body, ai(agent)); P.tickets.set(key, { ...body, key });
   const made = targets.map(l => createLink(P, ai(agent), key, l.id, l.strength, l.notes));
   return { created: `${key} ${title}`, links: made };
 }));
@@ -244,11 +237,11 @@ function createLink(P, actor, a, b, strength = 0, notes = "", title, props = {})
   if (findLink(P, a, b)) throw new UserError(`${a} and ${b} are already linked (${findLink(P, a, b)[0]}).`);
   // Content side first, so the title reads "Tesla Trooper · 3D Model".
   if (P.tickets.get(a).type === "Discipline" && P.tickets.get(b).type !== "Discipline") [a, b] = [b, a];
-  const key = nextKey(P, "LNK"), first = (columnsFor(P, "status") || [])[0];
+  const first = (columnsFor(P, "status") || [])[0];
   const allProps = { ...(first ? { status: first } : {}), ...props };
   checkColumns(P, allProps);
-  const body = { key, title: title || `${P.tickets.get(a).title} · ${P.tickets.get(b).title}`, a, b, strength, comment: (notes || "").trim(), props: allProps, created: Date.now() };
-  P.store.put("links", key, body, actor); P.links.set(key, body);
+  const body = { title: title || `${P.tickets.get(a).title} · ${P.tickets.get(b).title}`, a, b, strength, comment: (notes || "").trim(), props: allProps, created: Date.now() };
+  const key = P.store.create("links", body, actor); P.links.set(key, { ...body, key });
   return `${key} ${body.title} (${strength}/10)`;
 }
 

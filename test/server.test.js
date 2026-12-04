@@ -34,3 +34,12 @@ test("the same POST with x-tg-client goes through", async () => {
   assert.strictEqual(r.status, 200);
   assert.deepStrictEqual(ticketFiles(), ["UNI-1-archer.md"]);
 });
+
+test("POST /api/create allocates keys on the server", async () => {
+  const create = () => fetch(`http://127.0.0.1:${server.port}/api/create`, {
+    method: "POST", headers: { "content-type": "application/json", "x-tg-client": "test" },
+    body: JSON.stringify({ kind: "tickets", path: dir, body: { title: "Knight", type: "Content", props: { category: "Unit" }, notes: "" } }),
+  }).then(r => r.json());
+  assert.strictEqual(await create(), "UNI-2");   // UNI-1 exists from the test above
+  assert.strictEqual(await create(), "UNI-3");
+});

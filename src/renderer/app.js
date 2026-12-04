@@ -26,15 +26,6 @@ function typeColor(type) {
   }
   return typeSlots.get(k);
 }
-function prefixFor(type) {
-  const p = (type || "TKT").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase();
-  return p.padEnd(3, "X");
-}
-function nextKey(type) {
-  const p = prefixFor(type); let max = 0;
-  for (const t of [...tickets.values(), ...links.values()]) if (t.key?.startsWith(p + "-")) max = Math.max(max, +t.key.split("-")[1] || 0);
-  return `${p}-${max + 1}`;
-}
 const findLink = (a, b) => [...links].find(([, l]) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
 const itemOf = (id) => tickets.get(id) || links.get(id);
 const otherEnd = (l, id) => (l.a === id ? l.b : l.a);
@@ -69,6 +60,12 @@ function showError(e) {
   b.textContent = "A change didn't save: " + (e?.message || "unknown error");
   b.hidden = false;
 }
+// New tickets and links: the server picks the key (store.create), so the page never invents one. Returns the key.
+async function create(map, kind, body) {
+  if (!projectId) return null;
+  try { const id = await window.tg.create(kind, projectId, body); map.set(id, { ...body, key: id }); render(); return id; }
+  catch (e) { showError(e); return null; }
+}
 const saveTicket = (id, body) => put(tickets, "tickets", id, body);
 const saveLink = (id, body) => put(links, "links", id, body);
 
@@ -78,21 +75,22 @@ $("createForm").addEventListener("submit", async (e) => {
   const title = $("newTitle").value.trim(); if (!title) return;
   const type = $("newType").value;
   const category = $("newCat").value.trim();
-  const id = nextKey(category || type);
   $("newTitle").value = "";
-  selected = id; armedDelete = false;
   const firstStatus = (columnsFor("status") || [])[0];
   const props = {};
   if (category) props.category = category;
   if (firstStatus) props.status = firstStatus;
-  await saveTicket(id, { key: id, title, type, props, notes: "", created: Date.now() });
+  const body = { title, type, props, notes: "", created: Date.now() };
+  selected = null; armedDelete = false;
+  const id = await create(tickets, "tickets", body);
+  if (id) { selected = id; render(); }
 });
 async function addLink(a, b, strength = 0) {
   if (!a || !b || a === b || findLink(a, b)) return;
   // Content side first, so the title reads "Tesla Trooper · 3D Model".
   if (isDiscipline(tickets.get(a)) && !isDiscipline(tickets.get(b))) [a, b] = [b, a];
-  const key = nextKey("LNK"), first = (columnsFor("status") || [])[0];
-  await saveLink(key, { key, title: `${tickets.get(a).title} · ${tickets.get(b).title}`, a, b, strength, comment: "",
+  const first = (columnsFor("status") || [])[0];
+  await create(links, "links", { title: `${tickets.get(a).title} · ${tickets.get(b).title}`, a, b, strength, comment: "",
     props: first ? { status: first } : {}, created: Date.now() });
 }
 async function setStrength(id, s) { const l = links.get(id); if (l && l.strength !== s) await saveLink(id, { ...l, strength: s }); }

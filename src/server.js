@@ -91,6 +91,8 @@ function startServer({ home = appHome(), projectsRoot, port = Number(process.env
       return p.load();
     },
     "POST /api/put": ({ kind, path: dir, id, body }, by) => { openProject(dir).put(kind, id, body, HUMAN); afterWrite(dir, by); },
+    // New tickets and links get their key from store.create, so two writers can't pick the same one.
+    "POST /api/create": ({ kind, path: dir, body }, by) => { const key = openProject(dir).create(kind, body, HUMAN); afterWrite(dir, by); return key; },
     "POST /api/del": ({ kind, path: dir, id }, by) => { openProject(dir).del(kind, id, HUMAN); afterWrite(dir, by); },
     "POST /api/passes": ({ path: dir, link }) => openProject(dir).passes(link),
     "POST /api/pass": ({ path: dir, link, pass }, by) => { const r = openProject(dir).addPass(link, pass, HUMAN); afterWrite(dir, by); return r; },
