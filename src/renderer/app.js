@@ -60,15 +60,22 @@ function changesOf(before = {}, after) {
   return out;
 }
 // Writes to one ticket go out one at a time, so each sends the signature the previous write left behind.
+// After a conflict, writes still queued for that ticket are dropped: they were made on top of the stale copy.
 const writing = new Map();   // key -> promise of the last write
+const epoch = new Map();     // key -> bumped on each conflict
 function put(map, kind, id, body) {
   const changes = changesOf(map.get(id), body);
   map.set(id, body); render();
   if (!projectId || !Object.keys(changes).length) return Promise.resolve();
-  const dir = projectId;
+  const dir = projectId, ep = epoch.get(id) || 0;
   const job = (writing.get(id) || Promise.resolve()).then(async () => {
+    if ((epoch.get(id) || 0) !== ep || dir !== projectId) return;
     try { const r = await window.tg.put(kind, dir, id, changes, signatures[id]); if (dir === projectId) signatures[id] = r.signature; }
-    catch (e) { showError(e); }
+    catch (e) {
+      if (!e.conflict) { showError(e); return; }
+      epoch.set(id, ep + 1);
+      await onConflict(dir);
+    }
   });
   writing.set(id, job);
   return job;
@@ -78,14 +85,26 @@ async function drop(map, kind, id) {
   if (projectId) { try { await window.tg.del(kind, projectId, id); } catch (e) { showError(e); } }
 }
 function showError(e) {
+  showBanner("A change didn't save: " + (e?.message || "unknown error"));
+}
+function showBanner(text) {
   const b = $("banner");
-  b.textContent = "A change didn't save: " + (e?.message || "unknown error");
+  b.textContent = text;
   b.hidden = false;
 }
-// New tickets and links: the server picks the key (store.create), so the page never invents one. Returns the key.
+// The file changed under us (409): never overwrite it. Reload so the page shows what's on disk, then say why.
+async function onConflict(dir) {
+  try { await reloadProject(dir); } catch (e) { showError(e); return; }
+  showBanner("This ticket was changed outside the app (probably by the AI). Your edit wasn't saved; here's the current version.");
+}
+// New tickets and links: the server picks the key (store.create), so the page never invents one. Returns the key
+// and keeps the new file's signature, so the first edit is checked like any other.
 async function create(map, kind, body) {
   if (!projectId) return null;
-  try { const id = await window.tg.create(kind, projectId, body); map.set(id, { ...body, key: id }); render(); return id; }
+  try {
+    const { key: id, signature } = await window.tg.create(kind, projectId, body);
+    map.set(id, { ...body, key: id }); signatures[id] = signature; render(); return id;
+  }
   catch (e) { showError(e); return null; }
 }
 const saveTicket = (id, body) => put(tickets, "tickets", id, body);

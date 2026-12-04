@@ -97,7 +97,9 @@ function startServer({ home = appHome(), projectsRoot, port = Number(process.env
       const signature = openProject(dir).patch(kind, id, changes, base, HUMAN); afterWrite(dir, by); return { signature };
     },
     // New tickets and links get their key from store.create, so two writers can't pick the same one.
-    "POST /api/create": ({ kind, path: dir, body }, by) => { const key = openProject(dir).create(kind, body, HUMAN); afterWrite(dir, by); return key; },
+    "POST /api/create": ({ kind, path: dir, body }, by) => {
+      const p = openProject(dir), key = p.create(kind, body, HUMAN); afterWrite(dir, by); return { key, signature: p.signatureOf(key) };
+    },
     "POST /api/del": ({ kind, path: dir, id }, by) => { openProject(dir).del(kind, id, HUMAN); afterWrite(dir, by); },
     "POST /api/passes": ({ path: dir, link }) => openProject(dir).passes(link),
     "POST /api/pass": ({ path: dir, link, pass }, by) => {

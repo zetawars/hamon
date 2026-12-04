@@ -41,8 +41,18 @@ test("POST /api/create allocates keys on the server", async () => {
     method: "POST", headers: { "content-type": "application/json", "x-tg-client": "test" },
     body: JSON.stringify({ kind: "tickets", path: dir, body: { title: "Knight", type: "Content", props: { category: "Unit" }, notes: "" } }),
   }).then(r => r.json());
-  assert.strictEqual(await create(), "UNI-2");   // UNI-1 exists from the test above
-  assert.strictEqual(await create(), "UNI-3");
+  assert.strictEqual((await create()).key, "UNI-2");   // UNI-1 exists from the test above
+  assert.strictEqual((await create()).key, "UNI-3");
+});
+
+test("POST /api/create returns a signature that the next /api/put accepts; a stale one gets 409", async () => {
+  const { key, signature } = await post("/api/create", { kind: "tickets", path: dir, body: { title: "Scout", type: "Content", props: { category: "Unit" }, notes: "" } }).then(r => r.json());
+  assert.ok(signature);
+  const ok = await post("/api/put", { kind: "tickets", path: dir, id: key, changes: { notes: "Fast." }, base: signature });
+  assert.strictEqual(ok.status, 200);
+  const stale = await post("/api/put", { kind: "tickets", path: dir, id: key, changes: { notes: "Slow." }, base: signature });
+  assert.strictEqual(stale.status, 409);
+  assert.strictEqual((await stale.json()).current.body.notes, "Fast.");
 });
 
 test("POST /api/put writes only the changes, and answers 409 with the current ticket when the file moved on", async () => {
