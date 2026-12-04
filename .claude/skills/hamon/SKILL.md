@@ -36,6 +36,8 @@ Blue gauntlets missing.
 
 `record_pass` (after every iteration you do on a link: new strength, tool, the renders/files/commits you produced, what changed), `get_link_history` (passes, and with `include_images` the latest renders so you can look at them before judging strength), `list_projects`, `get_project` (bands, per-discipline and per-category progress, columns, unreadable files), `list_tickets` (filters: type incl. `Link`, category, status, search, `linked_to`, `band`), `get_ticket` (any key incl. LNK; shows notes and links), `create_ticket` (can create links in the same call), `update_ticket` (title, props, notes; strength for links), `set_link` (create or update the Link between two tickets), `remove_link`, `delete_ticket`, `set_board_columns`, `create_project`, `add_project_folder`, `update_project`, `remove_project_from_list` (files stay).
 
+Every write tool takes an optional `agent` argument (e.g. `claude-code`). Pass it: your changes are recorded as the AI's, and `agent` says which one.
+
 ## Habits
 
 - Read before writing, so you reuse existing category spellings and keys.

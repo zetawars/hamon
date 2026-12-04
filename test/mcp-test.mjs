@@ -25,7 +25,11 @@ async function call(name, args, expectError = false) {
   try { return JSON.parse(text); } catch { return text; }
 }
 
-console.log("tools:", (await client.listTools()).tools.map(t => t.name).join(", "));
+const tools = (await client.listTools()).tools;
+console.log("tools:", tools.map(t => t.name).join(", "));
+// Every write tool accepts the optional agent that writes are attributed to (ralph/CONTRACTS.md section 1).
+const WRITES = ["update_project", "create_ticket", "update_ticket", "delete_ticket", "set_link", "remove_link", "record_pass", "set_board_columns"];
+for (const w of WRITES) check(tools.find(t => t.name === w)?.inputSchema.properties.agent, `${w} takes agent`);
 const made = await call("create_project", { name: "MCP Test", description: "throwaway" });
 await call("create_ticket", { project: "mcp test", title: "Sound / Music", type: "Discipline", category: "Sound" });
 await call("create_ticket", { project: "MCP Test", title: "Archer unit", type: "Content", category: "Unit", notes: "Ranged infantry.",
@@ -34,7 +38,7 @@ await call("create_ticket", { project: "MCP Test", title: "Bad", type: "Content"
 await call("set_link", { project: "MCP Test", a: "Archer", b: "SOU-1", strength: 9, props: { status: "In progress" } });
 const link = await call("get_ticket", { project: "MCP Test", ticket: "LNK-1" });
 check(link.title === "Archer unit · Sound / Music" && link.strength === 9 && link.notes === "needs bow sfx" && link.status === "In progress", "link ticket contents");
-await call("update_ticket", { project: "MCP Test", ticket: "UNI-1", title: "Archer", props: { faction: "Human" } });
+await call("update_ticket", { project: "MCP Test", ticket: "UNI-1", title: "Archer", props: { faction: "Human" }, agent: "claude-code" });
 const t = await call("get_ticket", { project: "MCP Test", ticket: "UNI-1" });
 check(t.notes === "Ranged infantry." && t.links[0].key === "LNK-1" && t.props.faction === "Human", "ticket contents");
 check((await call("get_ticket", { project: "MCP Test", ticket: "LNK-1" })).title === "Archer · Sound / Music", "link title follows rename");

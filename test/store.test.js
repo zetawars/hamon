@@ -85,3 +85,23 @@ test("addPass numbers passes and sets the link's strength", () => {
   assert.throws(() => p.addPass("UNI-1", { strength: 3 }), /isn't a Link/);
   assert.throws(() => p.addPass("LNK-9", { strength: 3 }), /No link/);
 });
+
+test("writes take an actor: human or ai, nothing else", () => {
+  assert.deepStrictEqual(store.actorOf({ by: "human" }), { by: "human" });
+  assert.deepStrictEqual(store.actorOf({ by: "ai", agent: "claude-code" }), { by: "ai", agent: "claude-code" });
+  assert.deepStrictEqual(store.actorOf({ by: "ai" }), { by: "ai" });
+  assert.deepStrictEqual(store.actorOf(undefined), { by: "human" });   // scripts outside the server and MCP
+  assert.throws(() => store.actorOf({ by: "robot" }), /actor must be/);
+
+  const p = freshProject(), ai = { by: "ai", agent: "claude-code" };
+  p.put("tickets", "UNI-1", { title: "Archer", type: "Content", props: {}, notes: "" }, { by: "human" });
+  p.put("tickets", "SND-1", { title: "Sound", type: "Discipline", props: {}, notes: "" }, ai);
+  p.put("links", "LNK-1", { title: "Archer x Sound", a: "UNI-1", b: "SND-1", strength: 2, props: {}, comment: "" }, ai);
+  assert.strictEqual(p.addPass("LNK-1", { strength: 4 }, ai).strength, 4);
+  p.setSetting("board", { columns: { status: ["To do", "Done"] } }, ai);
+  p.update({ name: "Renamed" }, ai);
+  p.del("links", "LNK-1", ai);
+  assert.strictEqual(p.load().project.name, "Renamed");
+  assert.throws(() => p.put("tickets", "UNI-2", { title: "X", type: "Content", props: {}, notes: "" }, { by: "nobody" }), /actor must be/);
+  assert.ok(!ticketFiles(p).some(f => f.startsWith("UNI-2")), "a bad actor writes nothing");
+});

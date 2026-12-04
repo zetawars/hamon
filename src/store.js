@@ -20,6 +20,16 @@ function slug(s) {
 }
 const fileNameFor = (key, title) => `${key}-${slug(title)}.md`;
 
+// Who made a change (ralph/CONTRACTS.md section 1): { by: "human" } from the web UI, { by: "ai", agent? } from MCP.
+// Every write takes one so history (W1) can record it. Scripts outside the server and MCP may leave it out: human.
+const HUMAN = Object.freeze({ by: "human" });
+function actorOf(actor) {
+  if (actor === undefined) return HUMAN;
+  if (actor?.by === "human") return HUMAN;
+  if (actor?.by === "ai") return actor.agent ? { by: "ai", agent: String(actor.agent) } : { by: "ai" };
+  throw new Error(`actor must be { by: "human" } or { by: "ai", agent }, got ${JSON.stringify(actor)}`);
+}
+
 function writeAtomic(file, text) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, text);
@@ -155,21 +165,24 @@ function openProject(dir) {
         tickets, links, problems, passes: passSummary, settings: { board: meta.board || { columns: {} } },
       };
     },
-    put(kind, id, body) {
+    put(kind, id, body, actor) {
+      actorOf(actor);
       fs.mkdirSync(tdir, { recursive: true });
       const old = findFile(id);
       const name = fileNameFor(body.key || id, body.title);
       writeAtomic(path.join(tdir, name), serializeTicket(kind, { ...body, key: body.key || id }));
       if (old && old !== name) fs.rmSync(path.join(tdir, old), { force: true });
     },
-    del(kind, id) {
+    del(kind, id, actor) {
+      actorOf(actor);
       const f = findFile(id);
       if (f) fs.rmSync(path.join(tdir, f), { force: true });
       if (kind === "links") fs.rmSync(pdir(id), { recursive: true, force: true });
     },
     passes,
     // Records a new pass on a link and sets the link's strength to it. Returns the pass.
-    addPass(link, { strength, tool = "", by = "", assets = [], code = [], notes = "", date } = {}) {
+    addPass(link, { strength, tool = "", by = "", assets = [], code = [], notes = "", date } = {}, actor) {
+      actor = actorOf(actor);
       const lf = findFile(link);
       if (!lf) throw new Error(`No link ${link}.`);
       const rec = parseTicket(fs.readFileSync(path.join(tdir, lf), "utf8"));
@@ -186,7 +199,7 @@ function openProject(dir) {
       fs.mkdirSync(pdir(link), { recursive: true });
       writeAtomic(path.join(pdir(link), `${String(n).padStart(3, "0")}.md`),
         `---\n${YAML.stringify(fm, { lineWidth: 0 }).trimEnd()}\n---\n${notes.trim() ? "\n" + notes.trim() + "\n" : ""}`);
-      if (rec.body.strength !== s) this.put("links", link, { ...rec.body, strength: s });
+      if (rec.body.strength !== s) this.put("links", link, { ...rec.body, strength: s }, actor);
       return { ...fm, assets: fm.assets || [], code: fm.code || [], tool: fm.tool || "", by: fm.by || "", notes: notes.trim() };
     },
     // Where a referenced asset lives: { url } for web links, { file } for a local path (which may not exist).
@@ -194,8 +207,9 @@ function openProject(dir) {
       if (isUrl(ref)) return { url: ref };
       return { file: path.isAbsolute(ref) ? ref : path.resolve(assetBase(), ref) };
     },
-    setSetting(key, value) { const meta = readMeta(); meta[key] = value; writeMeta(meta); },
-    update({ name, description }) {
+    setSetting(key, value, actor) { actorOf(actor); const meta = readMeta(); meta[key] = value; writeMeta(meta); },
+    update({ name, description }, actor) {
+      actorOf(actor);
       const meta = readMeta();
       if (name?.trim()) meta.name = name.trim();
       if (description !== undefined) meta.description = description;
@@ -281,4 +295,4 @@ function summarize(dir) {
 
 const projectFolderName = (name) => name.replace(/[\\/:*?"<>|]/g, "_").trim() || "Untitled project";
 
-module.exports = { appHome, openProject, registry, summarize, parsePass, isImageRef, isUrl, isCommit, discover, knownProjects, REPO_PROJECTS, parseTicket, serializeTicket, fileNameFor, projectFolderName };
+module.exports = { actorOf, appHome, openProject, registry, summarize, parsePass, isImageRef, isUrl, isCommit, discover, knownProjects, REPO_PROJECTS, parseTicket, serializeTicket, fileNameFor, projectFolderName };

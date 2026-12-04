@@ -6,6 +6,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { openProject, registry, summarize, knownProjects, REPO_PROJECTS, isImageRef, appHome } = require("./store");
+// Every write through this server comes from the web UI, so it is the human's. The request body can't say otherwise.
+const HUMAN = Object.freeze({ by: "human" });
 const { uniqueDir } = require("./migrate");
 
 const ROOT = path.join(__dirname, "..");
@@ -76,7 +78,7 @@ function startServer({ home = appHome(), projectsRoot, port = Number(process.env
       return p.dir;
     },
     "POST /api/projects/remove": ({ path: dir }) => reg.remove(dir),
-    "POST /api/projects/update": ({ path: dir, name, description }, by) => { openProject(dir).update({ name, description }); afterWrite(dir, by); },
+    "POST /api/projects/update": ({ path: dir, name, description }, by) => { openProject(dir).update({ name, description }, HUMAN); afterWrite(dir, by); },
     "POST /api/projects/reveal": ({ path: dir }) => {
       const cmd = process.platform === "win32" ? "explorer" : process.platform === "darwin" ? "open" : "xdg-open";
       spawn(cmd, [dir], { detached: true, stdio: "ignore" }).unref();
@@ -88,11 +90,11 @@ function startServer({ home = appHome(), projectsRoot, port = Number(process.env
       watch(p.dir);
       return p.load();
     },
-    "POST /api/put": ({ kind, path: dir, id, body }, by) => { openProject(dir).put(kind, id, body); afterWrite(dir, by); },
-    "POST /api/del": ({ kind, path: dir, id }, by) => { openProject(dir).del(kind, id); afterWrite(dir, by); },
+    "POST /api/put": ({ kind, path: dir, id, body }, by) => { openProject(dir).put(kind, id, body, HUMAN); afterWrite(dir, by); },
+    "POST /api/del": ({ kind, path: dir, id }, by) => { openProject(dir).del(kind, id, HUMAN); afterWrite(dir, by); },
     "POST /api/passes": ({ path: dir, link }) => openProject(dir).passes(link),
-    "POST /api/pass": ({ path: dir, link, pass }, by) => { const r = openProject(dir).addPass(link, pass); afterWrite(dir, by); return r; },
-    "POST /api/setting": ({ path: dir, key, value }, by) => { openProject(dir).setSetting(key, value); afterWrite(dir, by); },
+    "POST /api/pass": ({ path: dir, link, pass }, by) => { const r = openProject(dir).addPass(link, pass, HUMAN); afterWrite(dir, by); return r; },
+    "POST /api/setting": ({ path: dir, key, value }, by) => { openProject(dir).setSetting(key, value, HUMAN); afterWrite(dir, by); },
   };
 
   const readBody = (req) => new Promise((resolve, reject) => {

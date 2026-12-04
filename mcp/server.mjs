@@ -24,6 +24,9 @@ const DEFAULT_COLS = { status: ["To do", "In progress", "Done"] };
 const band = (s) => s >= 10 ? "blue (done)" : s >= 8 ? "green" : s >= 4 ? "yellow" : "red";
 const prefixFor = (s) => (s || "TKT").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase().padEnd(3, "X");
 class UserError extends Error {}
+// Every write from MCP is the AI's (ralph/CONTRACTS.md section 1); `agent` names which one, when the tool was told.
+const ai = (agent) => ({ by: "ai", ...(agent?.trim() ? { agent: agent.trim() } : {}) });
+const agentArg = z.string().optional().describe("Which AI agent is making this change, e.g. claude-code");
 
 function findProjectDir(ref) {
   const r = String(ref).trim();
@@ -104,7 +107,8 @@ Ticket types: "Content" (a thing in the game, e.g. a unit or building), "Discipl
 A Link is itself a ticket (key LNK-n) between two tickets: it is the actual piece of work, e.g. "Tesla Trooper · 3D Model". It has a strength 0-10 (0 = no work done, 10 = all done; bands 0-3 red, 4-7 yellow, 8-9 green, 10 blue/done), properties such as status, and markdown notes.
 Each attempt at a link's work is a pass (passes/<LINK>/NNN.md): the strength it reached, the tool, who ran it, and references to what it produced (image/file paths, URLs, commit hashes; nothing is copied). Record a pass with record_pass every time you iterate on a link; it also sets the link's strength. A link with three passes in a row that didn't get stronger is "stuck".
 A ticket's progress = sum of its links' strengths / (10 x number of links). Board columns come from a property (status by default); status must be one of the project's status columns.
-Refer to projects by name and tickets by key (e.g. UNI-8, LNK-37) or title. Read before you write, and confirm with the user before deleting anything.`,
+Refer to projects by name and tickets by key (e.g. UNI-8, LNK-37) or title. Read before you write, and confirm with the user before deleting anything.
+Every write tool takes an optional "agent" argument naming which AI is making the change (e.g. claude-code); pass it, so the user can tell your changes from theirs.`,
 });
 
 server.registerTool("list_projects", {
@@ -137,8 +141,8 @@ server.registerTool("add_project_folder", {
 
 server.registerTool("update_project", {
   title: "Rename project", description: "Change a project's name or description.",
-  inputSchema: { project: z.string(), name: z.string().optional(), description: z.string().optional() },
-}, tool(({ project, name, description }) => { openProject(findProjectDir(project)).update({ name, description }); return "Updated."; }));
+  inputSchema: { project: z.string(), name: z.string().optional(), description: z.string().optional(), agent: agentArg },
+}, tool(({ project, name, description, agent }) => { openProject(findProjectDir(project)).update({ name, description }, ai(agent)); return "Updated."; }));
 
 server.registerTool("remove_project_from_list", {
   title: "Remove project from list", description: "Remove a project from the app's list. Its folder and files are NOT deleted. Confirm with the user first.",
@@ -218,8 +222,9 @@ server.registerTool("create_ticket", {
     status: z.string().optional(), props: z.record(z.string(), z.string()).optional().describe("Other properties"),
     notes: z.string().optional().describe("Markdown notes"),
     link_to: z.array(z.object({ ticket: z.string(), strength: z.number().int().min(0).max(10).default(0), notes: z.string().optional() })).optional(),
+    agent: agentArg,
   },
-}, tool(({ project, title, type, category, status, props = {}, notes = "", link_to = [] }) => {
+}, tool(({ project, title, type, category, status, props = {}, notes = "", link_to = [], agent }) => {
   const P = loadProject(project);
   const allProps = { ...props };
   if (category) allProps.category = category;
@@ -229,12 +234,12 @@ server.registerTool("create_ticket", {
   const targets = link_to.map(l => ({ ...l, id: findTicket(P, l.ticket) }));
   const key = nextKey(P, category || type), now = Date.now();
   const body = { key, title: title.trim(), type, props: allProps, notes: notes.trim(), created: now };
-  P.store.put("tickets", key, body); P.tickets.set(key, body);
-  const made = targets.map(l => createLink(P, key, l.id, l.strength, l.notes));
+  P.store.put("tickets", key, body, ai(agent)); P.tickets.set(key, body);
+  const made = targets.map(l => createLink(P, ai(agent), key, l.id, l.strength, l.notes));
   return { created: `${key} ${title}`, links: made };
 }));
 
-function createLink(P, a, b, strength = 0, notes = "", title, props = {}) {
+function createLink(P, actor, a, b, strength = 0, notes = "", title, props = {}) {
   if (a === b) throw new UserError("A ticket can't link to itself.");
   if (findLink(P, a, b)) throw new UserError(`${a} and ${b} are already linked (${findLink(P, a, b)[0]}).`);
   // Content side first, so the title reads "Tesla Trooper · 3D Model".
@@ -243,7 +248,7 @@ function createLink(P, a, b, strength = 0, notes = "", title, props = {}) {
   const allProps = { ...(first ? { status: first } : {}), ...props };
   checkColumns(P, allProps);
   const body = { key, title: title || `${P.tickets.get(a).title} · ${P.tickets.get(b).title}`, a, b, strength, comment: (notes || "").trim(), props: allProps, created: Date.now() };
-  P.store.put("links", key, body); P.links.set(key, body);
+  P.store.put("links", key, body, actor); P.links.set(key, body);
   return `${key} ${body.title} (${strength}/10)`;
 }
 
@@ -254,8 +259,9 @@ server.registerTool("update_ticket", {
     props: propsSchema.optional().describe("e.g. {\"status\": \"Done\", \"note\": null}"),
     notes: z.string().optional().describe("Replaces the markdown notes; empty string clears them"),
     strength: z.number().int().min(0).max(10).optional().describe("Links only"),
+    agent: agentArg,
   },
-}, tool(({ project, ticket, title, type, props, notes, strength }) => {
+}, tool(({ project, ticket, title, type, props, notes, strength, agent }) => {
   const P = loadProject(project), id = findTicket(P, ticket, { allowLinks: true });
   if (props) checkColumns(P, Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null)));
   if (P.links.has(id)) {
@@ -263,31 +269,31 @@ server.registerTool("update_ticket", {
     const l = P.links.get(id);
     const next = { ...l, ...(title ? { title: title.trim() } : {}), ...(strength !== undefined ? { strength } : {}),
       ...(notes !== undefined ? { comment: notes.trim() } : {}), props: mergeProps(l.props, props) };
-    P.store.put("links", id, next);
+    P.store.put("links", id, next, ai(agent));
     return { updated: linkSummary({ ...P, links: new Map([...P.links, [id, next]]) }, id), props: next.props };
   }
   if (strength !== undefined) throw new UserError("Strength belongs to links. Use set_link or update the LNK ticket.");
   const t = P.tickets.get(id);
   const next = { ...t, ...(title ? { title: title.trim() } : {}), ...(type ? { type } : {}), ...(notes !== undefined ? { notes: notes.trim() } : {}), props: mergeProps(t.props, props) };
-  P.store.put("tickets", id, next);
+  P.store.put("tickets", id, next, ai(agent));
   // Links still titled "<A> · <B>" follow a renamed ticket.
   if (title && title.trim() !== t.title) for (const [lid, l] of linksOf(P, id)) {
     const A = P.tickets.get(l.a), B = P.tickets.get(l.b);
     const old = `${l.a === id ? t.title : A.title} · ${l.b === id ? t.title : B.title}`;
-    if (l.title === old) P.store.put("links", lid, { ...l, title: `${l.a === id ? next.title : A.title} · ${l.b === id ? next.title : B.title}` });
+    if (l.title === old) P.store.put("links", lid, { ...l, title: `${l.a === id ? next.title : A.title} · ${l.b === id ? next.title : B.title}` }, ai(agent));
   }
   return { updated: `${id} ${next.title}`, props: next.props };
 }));
 
 server.registerTool("delete_ticket", {
   title: "Delete ticket", description: "Delete a ticket's file. Deleting a Content/Discipline ticket also deletes its Link tickets. Only after the user confirms.",
-  inputSchema: { project: z.string(), ticket: z.string() },
-}, tool(({ project, ticket }) => {
+  inputSchema: { project: z.string(), ticket: z.string(), agent: agentArg },
+}, tool(({ project, ticket, agent }) => {
   const P = loadProject(project), id = findTicket(P, ticket, { allowLinks: true });
-  if (P.links.has(id)) { P.store.del("links", id); return `Deleted link ${id} ${P.links.get(id).title}.`; }
+  if (P.links.has(id)) { P.store.del("links", id, ai(agent)); return `Deleted link ${id} ${P.links.get(id).title}.`; }
   const ls = [...P.links].filter(([, l]) => l.a === id || l.b === id);
-  for (const [lid] of ls) P.store.del("links", lid);
-  P.store.del("tickets", id);
+  for (const [lid] of ls) P.store.del("links", lid, ai(agent));
+  P.store.del("tickets", id, ai(agent));
   return `Deleted ${id} ${P.tickets.get(id).title} and ${ls.length} links.`;
 }));
 
@@ -297,26 +303,27 @@ server.registerTool("set_link", {
     project: z.string(), a: z.string(), b: z.string(),
     strength: z.number().int().min(0).max(10).optional(), notes: z.string().optional().describe("Replaces the link's notes; empty string clears them"),
     title: z.string().optional(), props: propsSchema.optional().describe("e.g. {\"status\": \"In progress\"}"),
+    agent: agentArg,
   },
-}, tool(({ project, a, b, strength, notes, title, props }) => {
+}, tool(({ project, a, b, strength, notes, title, props, agent }) => {
   const P = loadProject(project), ia = findTicket(P, a), ib = findTicket(P, b);
   const hit = findLink(P, ia, ib);
-  if (!hit) return { created: createLink(P, ia, ib, strength ?? 0, notes, title, Object.fromEntries(Object.entries(props || {}).filter(([, v]) => v !== null))) };
+  if (!hit) return { created: createLink(P, ai(agent), ia, ib, strength ?? 0, notes, title, Object.fromEntries(Object.entries(props || {}).filter(([, v]) => v !== null))) };
   const [lid, l] = hit;
   if (props) checkColumns(P, Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null)));
   const next = { ...l, ...(strength !== undefined ? { strength } : {}), ...(notes !== undefined ? { comment: notes.trim() } : {}),
     ...(title ? { title: title.trim() } : {}), props: mergeProps(l.props, props) };
-  P.store.put("links", lid, next);
+  P.store.put("links", lid, next, ai(agent));
   return { updated: linkSummary({ ...P, links: new Map([...P.links, [lid, next]]) }, lid) };
 }));
 
 server.registerTool("remove_link", {
   title: "Remove link", description: "Delete the Link ticket between two tickets. Confirm with the user first.",
-  inputSchema: { project: z.string(), a: z.string(), b: z.string() },
-}, tool(({ project, a, b }) => {
+  inputSchema: { project: z.string(), a: z.string(), b: z.string(), agent: agentArg },
+}, tool(({ project, a, b, agent }) => {
   const P = loadProject(project), hit = findLink(P, findTicket(P, a), findTicket(P, b));
   if (!hit) throw new UserError("Those tickets aren't linked.");
-  P.store.del("links", hit[0]); return `Deleted ${hit[0]} ${hit[1].title}.`;
+  P.store.del("links", hit[0], ai(agent)); return `Deleted ${hit[0]} ${hit[1].title}.`;
 }));
 
 const IMAGE_MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
@@ -339,11 +346,12 @@ server.registerTool("record_pass", {
     by: z.string().default("claude").describe("Who ran the pass"),
     assets: z.array(z.string()).optional().describe("Image or file paths (absolute, or relative to the project's asset_root) and URLs"),
     code: z.array(z.string()).optional().describe("Commit hashes, file paths, URLs"),
+    agent: agentArg,
   },
-}, tool(({ project, link, other, strength, notes = "", tool: usedTool = "", by, assets = [], code = [] }) => {
+}, tool(({ project, link, other, strength, notes = "", tool: usedTool = "", by, assets = [], code = [], agent }) => {
   const P = loadProject(project), lid = linkKeyFor(P, link, other);
   const missing = assets.filter(a => !isUrl(a) && !fs.existsSync(P.store.resolveAsset(a).file));
-  const saved = P.store.addPass(lid, { strength, notes, tool: usedTool, by, assets, code });
+  const saved = P.store.addPass(lid, { strength, notes, tool: usedTool, by, assets, code }, ai(agent));
   const ps = P.store.passes(lid);
   return { recorded: `${lid} pass ${saved.pass}: ${saved.from} → ${saved.strength}/10 (${band(saved.strength)})`, stuck: stuckOf(ps),
     ...(missing.length ? { warning: `These asset paths don't exist (yet): ${missing.join(", ")}` } : {}) };
@@ -380,18 +388,19 @@ server.registerTool("set_board_columns", {
   inputSchema: {
     project: z.string(), property: z.string().default("status"), columns: z.array(z.string().min(1)).min(1),
     renames: z.record(z.string(), z.string()).optional().describe("Old name -> new name"),
+    agent: agentArg,
   },
-}, tool(({ project, property, columns, renames = {} }) => {
+}, tool(({ project, property, columns, renames = {}, agent }) => {
   const P = loadProject(project);
   const board = { columns: {}, ...(P.settings.board || {}) };
   board.columns = { ...board.columns, [property]: columns };
-  P.store.setSetting("board", board);
+  P.store.setSetting("board", board, ai(agent));
   let changed = 0;
   for (const [kind, map] of [["tickets", P.tickets], ["links", P.links]]) for (const [id, t] of map) {
     const v = t.props?.[property]; if (v === undefined) continue;
     const props = { ...t.props };
     if (renames[v]) props[property] = renames[v]; else if (!columns.includes(v)) delete props[property]; else continue;
-    P.store.put(kind, id, { ...t, props }); changed++;
+    P.store.put(kind, id, { ...t, props }, ai(agent)); changed++;
   }
   return { property, columns, items_changed: changed };
 }));
