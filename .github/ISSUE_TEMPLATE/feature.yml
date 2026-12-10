@@ -1,0 +1,15 @@
+name: Feature idea
+description: Suggest something Hamon should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The work you're tracking and where Hamon gets in the way. This matters more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

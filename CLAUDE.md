@@ -43,7 +43,7 @@ npm install --omit=dev   # web server + MCP server only
 npm run web          # http://localhost:4387 (PORT to change; HAMON_HOME / HAMON_PROJECTS for test data)
 npm start            # desktop app
 npm test             # store, server and MCP tests
-npm run dist         # Windows installer in dist/
+npm run dist         # installer for this OS in dist/
 ```
 
 The app was called Ticket Graph before 1.2.0. `store.appHome()` copies the old `%APPDATA%\Ticket Graph\projects.json` into `%APPDATA%\Hamon` on first run; existing project folders (for example `Documents\Ticket Graph\...`) are left where they are and stay on the list.
