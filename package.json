@@ -1,7 +1,7 @@
 {
   "name": "@zetawars/hamon",
   "productName": "Hamon",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Personal project tracker for AI-assisted work: tickets and links are markdown files, each link has a 0-10 strength and a history of AI passes. Web app, desktop app and MCP server.",
   "author": "zetawars <21155551+zetawars@users.noreply.github.com>",
   "main": "electron/main.js",

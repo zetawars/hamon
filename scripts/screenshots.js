@@ -9,11 +9,17 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 exports.run = (win) => {
   win.setContentSize(1440, 900);
+  // A window behind others stops painting, and capturePage then returns a stale frame.
+  win.webContents.setBackgroundThrottling(false);
   win.webContents.once("did-finish-load", async () => {
     try {
       fs.mkdirSync(OUT, { recursive: true });
       const js = (code) => win.webContents.executeJavaScript(code);
-      const shot = async (name) => fs.writeFileSync(path.join(OUT, name + ".png"), (await win.webContents.capturePage()).toPNG());
+      const shot = async (name) => {
+        win.webContents.invalidate(); await wait(150);
+        fs.writeFileSync(path.join(OUT, name + ".png"), (await win.webContents.capturePage()).toPNG());
+        console.log("captured", name);
+      };
       await js(`localStorage.clear()`);
       await wait(1000); await shot("projects");
       await js(`document.querySelector('[data-act="open"]').click()`);
