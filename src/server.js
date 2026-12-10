@@ -10,14 +10,13 @@ const { openProject, registry, summarize, knownProjects, REPO_PROJECTS, isImageR
 const HUMAN = Object.freeze({ by: "human" });
 const { uniqueDir } = require("./migrate");
 
-const ROOT = path.join(__dirname, "..");
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
   ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".bmp": "image/bmp" };
 // URL prefix -> folder for static files. /vendor serves only the few browser libraries the page uses.
 const STATIC = [
-  ["/vendor/d3/", path.join(ROOT, "node_modules", "d3", "dist")],
-  ["/vendor/fonts/", path.join(ROOT, "node_modules", "@fontsource")],
+  ["/vendor/d3/", path.join(path.dirname(require.resolve("d3")), "..", "dist")],
+  ["/vendor/fonts/", path.join(path.dirname(require.resolve("@fontsource/ibm-plex-sans/package.json")), "..")],
   ["/shared/", path.join(__dirname, "shared")],   // browser-safe rules shared with store.js (src/shared/rules.js)
   ["/", path.join(__dirname, "renderer")],
 ];

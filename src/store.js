@@ -315,8 +315,10 @@ function appHome() {
 }
 
 // Project folders inside a directory (default: this repo's projects/ folder, or HAMON_PROJECTS), so a cloned
-// repo works without any app setup.
-const REPO_PROJECTS = process.env.HAMON_PROJECTS || path.join(__dirname, "..", "projects");
+// repo works without any app setup. Installed from npm, the package folder is no place for projects: use Documents\Hamon.
+const IN_NPM_PACKAGE = __dirname.split(path.sep).includes("node_modules");
+const REPO_PROJECTS = process.env.HAMON_PROJECTS
+  || (IN_NPM_PACKAGE ? path.join(os.homedir(), "Documents", "Hamon") : path.join(__dirname, "..", "projects"));
 function discover(dir = REPO_PROJECTS) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory())

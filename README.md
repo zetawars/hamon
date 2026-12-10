@@ -165,32 +165,37 @@ Passes are append-only files, so two agents recording passes never edit the same
 
 In a ticket file, the fixed front-matter fields are `key`, `title`, `type`, `between` and `strength` (links only), and `created`. Every other field is a free-form property. Everything after the front matter is notes. Keys never change; the file name follows the title.
 
-## Run it
+## Install
 
-Requires Node 20 or newer.
+**Desktop app:** download the installer for Windows, macOS or Linux from [Releases](https://github.com/zetawars/hamon/releases/latest). The builds aren't code-signed yet, so Windows SmartScreen asks you to confirm (**More info → Run anyway**), and on macOS you open it the first time with right-click → **Open**.
+
+**MCP server for Claude Code** (needs Node 20 or newer):
+
+```bash
+claude mcp add hamon --scope user -- npx -y @zetawars/hamon mcp
+```
+
+Other MCP clients: run `npx -y @zetawars/hamon mcp` as a stdio server.
+
+**Web app without installing anything:**
+
+```bash
+npx -y @zetawars/hamon      # http://localhost:4387
+```
+
+The desktop app, the web app and the MCP server share the same project list, so a project you open in one shows up in the others.
+
+### From source
 
 ```bash
 git clone https://github.com/zetawars/hamon
 cd hamon
 npm install --omit=dev      # web app + MCP server (no Electron)
 npm run web                 # http://localhost:4387
+npm install && npm start    # desktop app (includes Electron)
 ```
 
 The sample project shows up on the start screen when you run with `HAMON_PROJECTS=examples`. To open it otherwise, use **Open project folder…** and point it at `examples/ember-outpost`.
-
-Desktop app (Electron wraps the same web server and adds native folder dialogs):
-
-```bash
-npm install                 # includes Electron
-npm start                   # run it
-npm run dist                # Windows installer in dist/
-```
-
-Use the MCP server from any Claude Code session, not just this repo, by adding it at user scope:
-
-```json
-"hamon": { "type": "stdio", "command": "node", "args": ["/path/to/hamon/mcp/server.mjs"] }
-```
 
 ### Settings
 
@@ -198,7 +203,7 @@ Use the MCP server from any Claude Code session, not just this repo, by adding i
 |---|---|
 | `PORT` | Web server port (default 4387) |
 | `HAMON_HOME` | App data folder holding `projects.json`, the list of known projects (default `%APPDATA%\Hamon` or `~/.config/Hamon`) |
-| `HAMON_PROJECTS` | A folder whose project subfolders are always listed (default `projects/` in this repo, gitignored) |
+| `HAMON_PROJECTS` | A folder whose project subfolders are always listed (default `projects/` in a clone of this repo, gitignored; `Documents/Hamon` when installed from npm) |
 
 ## Contributing
 

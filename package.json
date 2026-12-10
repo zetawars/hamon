@@ -1,17 +1,25 @@
 {
-  "name": "hamon",
+  "name": "@zetawars/hamon",
   "productName": "Hamon",
   "version": "1.2.0",
-  "description": "Project tracker where every ticket and every link is a markdown file. Web app first, desktop app (Electron) second, plus an MCP server for Claude.",
+  "description": "Personal project tracker for AI-assisted work: tickets and links are markdown files, each link has a 0-10 strength and a history of AI passes. Web app, desktop app and MCP server.",
   "main": "electron/main.js",
-  "private": true,
+  "bin": {
+    "hamon": "bin/hamon.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "mcp/",
+    "scripts/postinstall.js"
+  ],
   "scripts": {
     "web": "node src/server.js",
     "start": "electron .",
     "mcp": "node mcp/server.mjs",
     "test": "node --test \"test/**/*.test.js\" && node test/mcp-test.mjs",
     "dist": "electron-builder --win nsis",
-    "postinstall": "electron-builder install-app-deps || node -e \"\"",
+    "postinstall": "node scripts/postinstall.js",
     "docs:example": "node scripts/example-project.js",
     "docs:screenshots": "node -e \"process.env.HAMON_HOME='.smoke/docs-home';process.env.HAMON_PROJECTS='examples';process.env.HAMON_THEME='light';process.env.HAMON_SCREENSHOTS='1';require('child_process').spawnSync(require('electron'),['.'],{stdio:'inherit'})\""
   },
@@ -24,13 +32,15 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
-    }
+    },
+    "icon": "build/icon.png"
   },
   "dependencies": {
     "@fontsource/familjen-grotesk": "5.3.0",
@@ -60,5 +70,10 @@
     "markdown",
     "ai",
     "game-dev"
-  ]
+  ],
+  "homepage": "https://github.com/zetawars/hamon#readme",
+  "bugs": "https://github.com/zetawars/hamon/issues",
+  "publishConfig": {
+    "access": "public"
+  }
 }
