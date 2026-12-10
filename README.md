@@ -1,3 +1,5 @@
+<img src="build/icon.png" width="96" alt="Hamon icon: a blade with a red-to-blue temper line">
+
 # Hamon
 
 *Hamon* (波紋) is the temper line on a Japanese blade, the visible mark of how the steel was hardened pass after pass. Here it's the strength of each piece of work, pass after pass. (Formerly Ticket Graph.)

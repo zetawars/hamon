@@ -11,6 +11,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 420, minHeight: 500,
     title: "Hamon",
+    icon: path.join(__dirname, "..", "src", "renderer", "icon.png"),
     backgroundColor: "#eef1f4",
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true },
