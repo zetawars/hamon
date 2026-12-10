@@ -23,7 +23,7 @@ const DEFAULT_COLS = { status: ["To do", "In progress", "Done"] };
 /* ---------- helpers (same rules as the app) ---------- */
 const band = (s) => s >= 10 ? "blue (done)" : s >= 8 ? "green" : s >= 4 ? "yellow" : "red";
 class UserError extends Error {}
-// Every write from MCP is the AI's (ralph/CONTRACTS.md section 1); `agent` names which one, when the tool was told.
+// Every write from MCP is the AI's; `agent` names which one, when the tool was told.
 const ai = (agent) => ({ by: "ai", ...(agent?.trim() ? { agent: agent.trim() } : {}) });
 const agentArg = z.string().optional().describe("Which AI agent is making this change, e.g. claude-code");
 

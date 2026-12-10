@@ -8,9 +8,9 @@ This repo holds the tool only. Project data lives in project folders outside the
 
 - `src/store.js`: the file format. It parses and writes ticket files and `project.yaml`, keeps the project list and finds projects. The server and the MCP server both use it, so change the format only here.
 - `src/server.js`: HTTP server (Node built-ins only). It serves the static app plus a JSON API under `/api/*`, and pushes live updates over Server-Sent Events (`/api/events`) when project files change, whether through the API or outside it. It listens on localhost only and rejects other Host headers.
-- `src/renderer/`: the page, plain classic scripts (no modules, no bundler) loaded in order from `index.html`: `api.js` is the only code that talks to the server (`window.tg`); `state.js` (state, helpers, writes), `graph.js` (d3 graph), `board.js`, `link.js` (link popup, passes), `inspector.js` (side panel, new-ticket form), `picker.js` (projects) and `app.js` (start-up and wiring). A file may use names from earlier files at load time. New views get their own file, added before `app.js`.
+- `src/renderer/`: the page, plain classic scripts (no modules, no bundler) loaded in order from `index.html`: `api.js` is the only code that talks to the server (`window.hamon`); `state.js` (state, helpers, writes), `graph.js` (d3 graph), `board.js`, `link.js` (link popup, passes), `inspector.js` (side panel, new-ticket form), `picker.js` (projects) and `app.js` (start-up and wiring). A file may use names from earlier files at load time. New views get their own file, added before `app.js`.
 - `src/shared/rules.js`: rules both the page and Node need (for now `trend`, which decides "stuck"). Browser-safe, no Node or DOM APIs; Node `require`s it (`store.js` re-exports it), the page loads it as `/shared/rules.js` (`window.hamonRules`).
-- `electron/`: the desktop wrapper. `main.js` starts `src/server.js` on a free port and loads it in a window; `preload.js` adds native folder dialogs (`window.tgNative`). Keep app logic out of `electron/`, so the web version stays the real one.
+- `electron/`: the desktop wrapper. `main.js` starts `src/server.js` on a free port and loads it in a window; `preload.js` adds native folder dialogs (`window.hamonNative`). Keep app logic out of `electron/`, so the web version stays the real one.
 - `mcp/server.mjs`: MCP tools over `src/store.js`.
 - `src/migrate.js`, `src/db.js`: one-time move from the old SQLite version. `better-sqlite3` is an optional dependency used only there.
 - `examples/ember-outpost`: the sample project used by the README. `scripts/example-project.js` (`npm run docs:example`) rebuilds it, and `scripts/screenshots.js` (`npm run docs:screenshots`) recaptures `docs/images/` from it without writing anything. Re-run both when the UI or format changes.
@@ -25,12 +25,12 @@ A project folder holds `project.yaml` (name, description, `board.columns`) and `
 - Keys never change. The file name follows the title. `status` must be one of `board.columns.status`.
 - Passes: `passes/<LINK-KEY>/<NNN>.md`, one file per iteration on a link. Front matter is `pass`, `date`, `from`, `strength`, `tool`, `by`, `assets` and `code`; the body holds notes. Assets and code are references (paths, URLs, commit hashes), never copies; relative paths resolve against `asset_root` in `project.yaml`, else the project folder. Recording a pass sets the link's strength (`store.addPass`), but editing strength directly does not create a pass. "Stuck" means three passes in a row without getting stronger; that logic lives once, in `src/shared/rules.js`. The server only serves images that a pass file references (`/api/asset`).
 
-Writes (details in `ralph/CONTRACTS.md`):
+Writes:
 
 - Every `store.js` write takes an actor as its last argument: the web server always passes `{ by: "human" }`, MCP passes `{ by: "ai", agent }`.
 - New tickets get their key from `store.create`, from the files on disk; nothing else invents keys.
 - The page saves with `POST /api/put` `{ changes, base }`: only the changed fields, plus the ticket's signature from load. A ticket changed since gets a 409 and is never overwritten.
-- Every `POST /api/*` needs the `x-tg-client` header (the cross-site guard).
+- Every `POST /api/*` needs the `x-hamon-client` header (the cross-site guard).
 
 The `hamon` skill (`.claude/skills/hamon/SKILL.md`) explains how to manage a project's tickets through the MCP tools. `.mcp.json` registers the server for sessions in this repo; run `npm install` first.
 

@@ -3,7 +3,7 @@
 // Every item is a ticket file in the project folder; ids are ticket keys.
 const tickets = new Map();   // key -> {key, title, type: Content|Discipline, props, notes, created}
 const links = new Map();     // key -> Link ticket {key, title, a, b, strength, comment (its notes), props, created}
-let projectId = null;   // the open project's folder; all reads and writes go through window.tg
+let projectId = null;   // the open project's folder; all reads and writes go through window.hamon
 let signatures = {};   // ticket key -> file signature from load(); sent back as `base` so outside edits aren't overwritten
 let selected = null, selectedLink = null, armedDelete = false;
 let view = "graph", groupBy = "status";
@@ -72,7 +72,7 @@ function put(map, kind, id, body) {
   const dir = projectId, ep = epoch.get(id) || 0;
   const job = (writing.get(id) || Promise.resolve()).then(async () => {
     if ((epoch.get(id) || 0) !== ep || dir !== projectId) return;
-    try { const r = await window.tg.put(kind, dir, id, changes, signatures[id]); if (dir === projectId) signatures[id] = r.signature; }
+    try { const r = await window.hamon.put(kind, dir, id, changes, signatures[id]); if (dir === projectId) signatures[id] = r.signature; }
     catch (e) {
       if (!e.conflict) { showError(e); return; }
       epoch.set(id, ep + 1);
@@ -84,7 +84,7 @@ function put(map, kind, id, body) {
 }
 async function drop(map, kind, id) {
   map.delete(id); render();
-  if (projectId) { try { await window.tg.del(kind, projectId, id); } catch (e) { showError(e); } }
+  if (projectId) { try { await window.hamon.del(kind, projectId, id); } catch (e) { showError(e); } }
 }
 function showError(e) {
   showBanner("A change didn't save: " + (e?.message || "unknown error"));
@@ -104,7 +104,7 @@ async function onConflict(dir) {
 async function create(map, kind, body) {
   if (!projectId) return null;
   try {
-    const { key: id, signature } = await window.tg.create(kind, projectId, body);
+    const { key: id, signature } = await window.hamon.create(kind, projectId, body);
     map.set(id, { ...body, key: id }); signatures[id] = signature; render(); return id;
   }
   catch (e) { showError(e); return null; }

@@ -4,3 +4,4 @@ dist/
 *.tmp
 # Project data stays out of this repo; put projects anywhere and open them in the app.
 projects/
+ralph/

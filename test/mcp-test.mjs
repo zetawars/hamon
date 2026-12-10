@@ -11,7 +11,7 @@ fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(home, { recursive: true });
 fs.writeFileSync(path.join(home, "projects.json"), JSON.stringify({ root: path.join(home, "Projects"), projects: [] }));
 
-const client = new Client({ name: "tg-test", version: "1.0.0" });
+const client = new Client({ name: "hamon-test", version: "1.0.0" });
 await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(root, "mcp", "server.mjs")], env: { ...process.env, HAMON_HOME: home } }));
 
 let failures = 0;
@@ -27,7 +27,7 @@ async function call(name, args, expectError = false) {
 
 const tools = (await client.listTools()).tools;
 console.log("tools:", tools.map(t => t.name).join(", "));
-// Every write tool accepts the optional agent that writes are attributed to (ralph/CONTRACTS.md section 1).
+// Every write tool accepts the optional agent that writes are attributed to.
 const WRITES = ["update_project", "create_ticket", "update_ticket", "delete_ticket", "set_link", "remove_link", "record_pass", "set_board_columns"];
 for (const w of WRITES) check(tools.find(t => t.name === w)?.inputSchema.properties.agent, `${w} takes agent`);
 const made = await call("create_project", { name: "MCP Test", description: "throwaway" });

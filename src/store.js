@@ -23,7 +23,7 @@ const fileNameFor = (key, title) => `${key}-${slug(title)}.md`;
 // Key prefix: the first three letters of the category (or type), e.g. Unit -> UNI; links use LNK.
 const prefixFor = (s) => (s || "TKT").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase().padEnd(3, "X");
 
-// Who made a change (ralph/CONTRACTS.md section 1): { by: "human" } from the web UI, { by: "ai", agent? } from MCP.
+// Who made a change: { by: "human" } from the web UI, { by: "ai", agent? } from MCP.
 // Every write takes one so history (W1) can record it. Scripts outside the server and MCP may leave it out: human.
 const HUMAN = Object.freeze({ by: "human" });
 function actorOf(actor) {

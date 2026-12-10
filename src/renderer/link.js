@@ -203,7 +203,7 @@ async function loadPasses() {
   const lid = rel.lid;
   rel.passesKey = JSON.stringify(passSummary[lid] || []);
   try {
-    const ps = await window.tg.passes(projectId, lid);
+    const ps = await window.hamon.passes(projectId, lid);
     if (rel?.lid !== lid) return;
     rel.passes = ps;
     const list = relCard.querySelector(".pass-list");
@@ -214,7 +214,7 @@ async function savePass() {
   const lid = rel.lid, lines = (id) => $(id).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const pass = { strength: +$("pfStrength").value, tool: $("pfTool").value, by: "you", assets: lines("pfAssets"), code: lines("pfCode"), notes: $("pfNotes").value };
   try {
-    const saved = await window.tg.addPass(projectId, lid, pass);
+    const saved = await window.hamon.addPass(projectId, lid, pass);
     links.set(lid, { ...links.get(lid), strength: saved.strength });
     signatures[lid] = saved.signature;
     passSummary[lid] = [...(passSummary[lid] || []), { pass: saved.pass, date: saved.date, from: saved.from, strength: saved.strength }];

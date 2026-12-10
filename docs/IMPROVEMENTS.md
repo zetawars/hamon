@@ -13,7 +13,7 @@ These came out of a code review on 2026-12-04.
 ### 0.1 Any website can write to your projects (security)
 The server only checks the `Host` header, which stops DNS rebinding, but not cross-site requests. A page open in your browser can send a "simple" `POST` (for example `fetch("http://localhost:4387/api/put", { method: "POST", mode: "no-cors", body: ... })`), and the server parses it as JSON anyway. That allows creating, overwriting and deleting ticket files, in any folder passed as `path`.
 
-- Done when: every `POST /api/*` requires a custom header (the app already sends `x-tg-client`) or a same-origin `Origin`, so cross-site requests fail the CORS preflight. Add a test that a request without the header is rejected.
+- Done when: every `POST /api/*` requires a custom header (the app already sends `x-hamon-client`) or a same-origin `Origin`, so cross-site requests fail the CORS preflight. Add a test that a request without the header is rejected.
 
 ### 0.2 The UI can overwrite what the AI just wrote
 `/api/put` writes the whole ticket from the browser's copy. If the AI updates a ticket through MCP and you then edit that ticket in a tab that hasn't reloaded yet, the AI's change is lost without warning.
@@ -170,4 +170,4 @@ The app still uses the default Electron icon.
 4. "Why not 10?" (2), decisions (3), briefing (6).
 5. Scope chart and parking (5), icon (7) at any point.
 
-Next step: turn each numbered item into a task small enough for one Ralph loop iteration.
+Next step: break each numbered item into tasks small enough to build and check one at a time.

@@ -17,12 +17,12 @@ test.before(async () => {
 });
 test.after(() => server?.close());
 
-const post = (route, body, headers = { "content-type": "application/json", "x-tg-client": "test" }) =>
+const post = (route, body, headers = { "content-type": "application/json", "x-hamon-client": "test" }) =>
   fetch(`http://127.0.0.1:${server.port}${route}`, { method: "POST", headers, body: JSON.stringify(body) });
 const put = (headers) => post("/api/create", { kind: "tickets", path: dir, body: { title: "Archer", type: "Content", props: { category: "Unit" }, notes: "" } }, headers);
 const ticketFiles = () => fs.readdirSync(path.join(dir, "tickets"));
 
-test("a cross-site style POST without x-tg-client is refused and writes nothing", async () => {
+test("a cross-site style POST without x-hamon-client is refused and writes nothing", async () => {
   const r = await put({ "content-type": "text/plain" });
   assert.strictEqual(r.status, 403);
   const r2 = await post("/api/put", { kind: "tickets", path: dir, id: "UNI-1", changes: { title: "Archer" } }, { "content-type": "text/plain" });
@@ -30,15 +30,15 @@ test("a cross-site style POST without x-tg-client is refused and writes nothing"
   assert.deepStrictEqual(ticketFiles(), []);
 });
 
-test("the same POST with x-tg-client goes through", async () => {
-  const r = await put({ "content-type": "application/json", "x-tg-client": "test" });
+test("the same POST with x-hamon-client goes through", async () => {
+  const r = await put({ "content-type": "application/json", "x-hamon-client": "test" });
   assert.strictEqual(r.status, 200);
   assert.deepStrictEqual(ticketFiles(), ["UNI-1-archer.md"]);
 });
 
 test("POST /api/create allocates keys on the server", async () => {
   const create = () => fetch(`http://127.0.0.1:${server.port}/api/create`, {
-    method: "POST", headers: { "content-type": "application/json", "x-tg-client": "test" },
+    method: "POST", headers: { "content-type": "application/json", "x-hamon-client": "test" },
     body: JSON.stringify({ kind: "tickets", path: dir, body: { title: "Knight", type: "Content", props: { category: "Unit" }, notes: "" } }),
   }).then(r => r.json());
   assert.strictEqual((await create()).key, "UNI-2");   // UNI-1 exists from the test above

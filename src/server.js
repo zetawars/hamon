@@ -159,13 +159,13 @@ function startServer({ home = appHome(), projectsRoot, port = Number(process.env
       return;
     }
     // Cross-site guard: a page on another site can send a "simple" POST, but not one with a custom header
-    // (that needs a CORS preflight, which this server never grants). The app always sends x-tg-client.
-    if (req.method === "POST" && pathname.startsWith("/api/") && !req.headers["x-tg-client"]) {
-      return json(res, 403, { error: "Missing x-tg-client header." });
+    // (that needs a CORS preflight, which this server never grants). The app always sends x-hamon-client.
+    if (req.method === "POST" && pathname.startsWith("/api/") && !req.headers["x-hamon-client"]) {
+      return json(res, 403, { error: "Missing x-hamon-client header." });
     }
     const handler = api[`${req.method} ${pathname}`];
     if (handler) {
-      try { json(res, 200, await handler(req.method === "POST" ? await readBody(req) : {}, String(req.headers["x-tg-client"] || ""))); }
+      try { json(res, 200, await handler(req.method === "POST" ? await readBody(req) : {}, String(req.headers["x-hamon-client"] || ""))); }
       catch (e) { json(res, e.status || 500, { error: e.message, ...(e.code === "Conflict" ? { conflict: true, current: e.current } : {}) }); }
       return;
     }

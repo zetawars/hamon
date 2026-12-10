@@ -1,10 +1,10 @@
-// Browser client for the Hamon server (src/server.js). The page only talks to window.tg.
-// In the desktop app, electron/preload.js adds window.tgNative for native folder dialogs.
+// Browser client for the Hamon server (src/server.js). The page only talks to window.hamon.
+// In the desktop app, electron/preload.js adds window.hamonNative for native folder dialogs.
 (() => {
   const clientId = crypto.randomUUID();   // lets this tab ignore change events caused by its own writes
   async function call(method, url, body) {
     const r = await fetch(url, {
-      method, headers: { "x-tg-client": clientId, ...(body ? { "content-type": "application/json" } : {}) },
+      method, headers: { "x-hamon-client": clientId, ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await r.json().catch(() => null);
@@ -13,8 +13,8 @@
     return data;
   }
   const post = (url, body) => call("POST", url, body);
-  const askFolder = async (title) => window.tgNative
-    ? window.tgNative.chooseFolder(title)
+  const askFolder = async (title) => window.hamonNative
+    ? window.hamonNative.chooseFolder(title)
     : (prompt(`${title}\nPaste the full folder path:`) || "").trim() || null;
 
   const listeners = [];
@@ -27,7 +27,7 @@
     });
   }
 
-  window.tg = {
+  window.hamon = {
     listProjects: () => call("GET", "/api/projects"),
     defaultRoot: () => call("GET", "/api/default-root"),
     createProject: (p) => post("/api/projects", p),

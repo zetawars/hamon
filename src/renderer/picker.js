@@ -8,15 +8,15 @@ const fmtDate = (ms) => ms ? new Date(ms).toLocaleDateString(undefined, { dateSt
 async function showPicker() {
   closeRelation();
   projectId = null;
-  window.tg.close();
+  window.hamon.close();
   document.title = "Hamon";
   $("picker").hidden = false;
   await renderProjectList();
-  $("newProjectWhere").textContent = newParent || await window.tg.defaultRoot();
+  $("newProjectWhere").textContent = newParent || await window.hamon.defaultRoot();
   $("newProjectName").focus();
 }
 async function renderProjectList() {
-  const list = await window.tg.listProjects();
+  const list = await window.hamon.listProjects();
   $("projectList").innerHTML = list.length ? list.map(p => {
     const armed = armedProject === p.path;
     if (p.missing) return `<div class="proj"><div class="proj-open proj-missing"><span class="proj-name">${esc(p.name)}</span>
@@ -43,27 +43,27 @@ $("projectList").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const dir = b.dataset.id;
   if (b.dataset.act === "open") openProject(dir);
-  if (b.dataset.act === "reveal") window.tg.revealProject(dir);
+  if (b.dataset.act === "reveal") window.hamon.revealProject(dir);
   if (b.dataset.act === "forget") {
-    if (armedProject === dir || b.closest(".proj").querySelector(".proj-missing")) { armedProject = null; await window.tg.removeProject(dir); }
+    if (armedProject === dir || b.closest(".proj").querySelector(".proj-missing")) { armedProject = null; await window.hamon.removeProject(dir); }
     else armedProject = dir;
     renderProjectList();
   }
 });
 $("chooseParentBtn").addEventListener("click", async () => {
-  const dir = await window.tg.chooseParent();
+  const dir = await window.hamon.chooseParent();
   if (dir) { newParent = dir; $("newProjectWhere").textContent = dir; }
 });
 $("newProjectForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("newProjectName").value.trim(); if (!name) return;
-  const dir = await window.tg.createProject({ name, description: $("newProjectDesc").value, parent: newParent });
+  const dir = await window.hamon.createProject({ name, description: $("newProjectDesc").value, parent: newParent });
   $("newProjectName").value = ""; $("newProjectDesc").value = "";
   openProject(dir);
 });
 $("openFolderBtn").addEventListener("click", async () => {
   $("openFolderMsg").textContent = "";
-  try { const dir = await window.tg.openFolder(); if (dir) openProject(dir); }
+  try { const dir = await window.hamon.openFolder(); if (dir) openProject(dir); }
   catch (err) { $("openFolderMsg").textContent = String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
 });
 
@@ -81,7 +81,7 @@ function applyData(data) {
     : "";
 }
 async function openProject(dir) {
-  const data = await window.tg.load(dir);
+  const data = await window.hamon.load(dir);
   if (!data.project) { showPicker(); return; }
   projectId = dir;
   pos.clear();
@@ -96,21 +96,21 @@ async function openProject(dir) {
 $("backBtn").addEventListener("click", showPicker);
 $("projectName").addEventListener("change", async (e) => {
   const name = e.target.value.trim(); if (!projectId || !name) return;
-  await window.tg.updateProject(projectId, { name });
+  await window.hamon.updateProject(projectId, { name });
   document.title = `${name} · Hamon`;
 });
-$("exportBtn").addEventListener("click", () => { if (projectId) window.tg.revealProject(projectId); });
+$("exportBtn").addEventListener("click", () => { if (projectId) window.hamon.revealProject(projectId); });
 
 // Pick up edits made outside the app (Claude, a text editor, git), keeping the current view.
 async function reloadProject(dir) {
   if (!projectId) { if (!$("picker").hidden) renderProjectList(); return; }
   if (dir && dir !== projectId) return;
-  const data = await window.tg.load(projectId);
+  const data = await window.hamon.load(projectId);
   if (!data.project) { showPicker(); return; }
   applyData(data);
   if (selected && !tickets.has(selected)) selected = null;
   if (document.activeElement !== $("projectName")) $("projectName").value = data.project.name;
   render();
 }
-window.tg.onExternalChange(reloadProject);
+window.hamon.onExternalChange(reloadProject);
 

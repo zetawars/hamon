@@ -25,7 +25,7 @@ const groupValue = (t) => String(groupBy === "__type" ? (t.a ? "Link" : t.type |
 async function saveColumns(prop, list) {
   boardCfg = { ...boardCfg, columns: { ...boardCfg.columns, [prop]: list } };
   render();
-  if (projectId) { try { await window.tg.setSetting(projectId, "board", boardCfg); } catch (e) { showError(e); } }
+  if (projectId) { try { await window.hamon.setSetting(projectId, "board", boardCfg); } catch (e) { showError(e); } }
 }
 function renderBoard() {
   const keys = new Set(["status", ...Object.keys(boardCfg.columns || {})]);
